@@ -13,10 +13,8 @@ import { CATEGORY_LABELS } from '../data/catalog';
 import type { CatalogAsset, CurrencyCode, CycleMode } from '../types';
 import {
   calculateProjectedReturn,
-  formatCountdown,
   formatCurrency,
   formatRate,
-  getOfferingRemainingMs,
   validatePurchaseInput,
 } from '../utils/investmentMath';
 import { AssetVisual } from './AssetVisual';
@@ -48,13 +46,15 @@ export function AssetDetailDrawer({
   onConfirmPurchase,
   onOpenDeposit,
 }: AssetDetailDrawerProps) {
+  void nowMs;
+  void mountEpochMs;
+  void onConfirmPurchase;
   const [units, setUnits] = useState(1);
-  const [cycleMode, setCycleMode] = useState<CycleMode>('express_demo');
+  const cycleMode: CycleMode = 'standard';
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setUnits(1);
-    setCycleMode('express_demo');
     setError(null);
   }, [asset?.id]);
 
@@ -68,7 +68,6 @@ export function AssetDetailDrawer({
   );
 
   const validation = validatePurchaseInput(units, asset, availableBalanceCents);
-  const offeringRemaining = getOfferingRemainingMs(asset, mountEpochMs, nowMs);
   const isPositiveDelta = asset.priceChange30dPct >= 0;
   const isShortBalance =
     Number.isInteger(units) &&
@@ -83,7 +82,7 @@ export function AssetDetailDrawer({
       return;
     }
     setError(null);
-    onConfirmPurchase(asset, units, cycleMode);
+    setError('Investment execution is not enabled. This is an illustrative catalogue preview, not a verified live offering.');
   };
 
   const chartData = asset.priceHistory.map((pt) => ({
@@ -141,12 +140,12 @@ export function AssetDetailDrawer({
           <div className="p-5 sm:p-6 space-y-6 flex-1">
             <div>
               <div className="flex items-center justify-between gap-3 mb-2">
-                <span className="text-xs font-medium text-[#C2410C]">
-                  Projected {formatRate(asset.minReturnBps)} – {formatRate(asset.returnRateBps)}
+                <span className="text-xs font-semibold text-[#8F2F12]">
+                  Indicative target band {formatRate(asset.minReturnBps)} – {formatRate(asset.returnRateBps)}
                 </span>
-                <span className="inline-flex items-center gap-1 font-mono text-xs text-[#B45309] tabular-nums">
+                <span className="inline-flex items-center gap-1 font-mono text-xs text-[#806A5E] tabular-nums">
                   <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                  Closes in {formatCountdown(offeringRemaining)}
+                  {asset.termDays}-day illustrative term
                 </span>
               </div>
               <h2
@@ -164,7 +163,7 @@ export function AssetDetailDrawer({
             <div className="bg-[#F6F6F7] border border-[#E4E4E7] rounded-xl p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold text-[#111317]">
-                  Valuation Trend ({currency})
+                  Illustrative valuation path ({currency})
                 </p>
                 <span
                   className={`font-mono text-xs font-semibold tabular-nums ${
@@ -208,6 +207,10 @@ export function AssetDetailDrawer({
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
+            </div>
+
+            <div className="rounded-xl border border-[#F0D9CD] bg-[#FFF7F2] p-3.5 text-xs leading-relaxed text-[#805E4D]">
+              <strong className="text-[#74250E]">Preview only.</strong> Catalogue prices, historical chart points, availability, utilization and target rates are example data, not verified live asset quotes or guaranteed returns. No investment order can be placed from this screen.
             </div>
 
             {/* Key Specs */}
@@ -274,35 +277,9 @@ export function AssetDetailDrawer({
               </div>
             </div>
 
-            {/* Settlement Cycle Mode */}
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-[#111317]">
-                Settlement cycle mode
-              </p>
-              <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4F4F5] rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setCycleMode('express_demo')}
-                  className={`py-2 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    cycleMode === 'express_demo'
-                      ? 'bg-white text-[#111317] shadow-sm'
-                      : 'text-[#52525B] hover:text-[#111317]'
-                  }`}
-                >
-                  Express ({asset.expressSeconds}s demo)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCycleMode('standard')}
-                  className={`py-2 px-3 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    cycleMode === 'standard'
-                      ? 'bg-white text-[#111317] shadow-sm'
-                      : 'text-[#52525B] hover:text-[#111317]'
-                  }`}
-                >
-                  Standard ({asset.termDays} days)
-                </button>
-              </div>
+            <div className="flex items-center justify-between rounded-lg border border-[#E9E1DC] bg-[#FCFAF8] px-4 py-3 text-sm">
+              <span className="font-medium text-[#6E625B]">Illustrative contract term</span>
+              <span className="font-mono font-bold text-[#4B1B0D]">{asset.termDays} days</span>
             </div>
 
             {/* Return Calculator Breakdown */}
@@ -357,7 +334,7 @@ export function AssetDetailDrawer({
                     onClick={onOpenDeposit}
                     className="text-xs font-semibold text-[#B91C1C] underline cursor-pointer"
                   >
-                    Deposit funds via secure checkout
+                    Funding is not enabled yet
                   </button>
                 )}
               </div>
@@ -365,7 +342,7 @@ export function AssetDetailDrawer({
 
             <div className="space-y-2 pt-1">
               <p className="text-xs font-semibold text-[#111317]">
-                Asset underwriting highlights
+                Illustrative product notes
               </p>
               <ul className="space-y-1.5 text-xs text-[#3F3F46]">
                 {asset.highlights.map((item) => (
@@ -383,10 +360,11 @@ export function AssetDetailDrawer({
           <div className="sticky bottom-0 bg-white border-t border-[#E4E4E7] p-4 sm:p-5">
             <button
               type="submit"
-              className="w-full py-3 px-5 text-sm font-medium text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-lg transition-colors cursor-pointer min-h-[46px]"
+              disabled
+              title="Investment execution is not yet enabled"
+              className="w-full py-3 px-5 text-sm font-semibold text-white bg-[#8F2F12] rounded-lg transition-colors cursor-not-allowed opacity-65 min-h-[46px]"
             >
-              Confirm Investment ·{' '}
-              {formatCurrency(projection.principalCents, true, currency, rates)}
+              Investment execution unavailable
             </button>
           </div>
         </form>
