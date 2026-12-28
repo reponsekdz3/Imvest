@@ -29,7 +29,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(.55rem,env(safe-area-inset-bottom))] pointer-events-none"
+      className="lg:hidden fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(.55rem,env(safe-area-inset-bottom))] pointer-events-none"
     >
       <div className="pointer-events-auto mx-auto flex h-[66px] max-w-[520px] items-center justify-around rounded-[20px] border border-[#E9E1DC] bg-white/95 px-1 shadow-[0_12px_34px_rgba(57,30,18,.13)] backdrop-blur-xl">
         {ITEMS.map((item) => {
