@@ -4,10 +4,8 @@ import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts';
 import { CATEGORY_LABELS } from '../data/catalog';
 import type { AssetCategory, CatalogAsset, CurrencyCode } from '../types';
 import {
-  formatCountdown,
   formatCurrency,
   formatRate,
-  getOfferingRemainingMs,
   summarizeMarketplace,
 } from '../utils/investmentMath';
 import { AssetVisual } from './AssetVisual';
@@ -60,6 +58,8 @@ export function MarketplaceView({
   onOpenCompare,
   onSelectAsset,
 }: MarketplaceViewProps) {
+  void mountEpochMs;
+  void nowMs;
   const [filter, setFilter] = useState<FilterOption>('all');
   const [riskFilter, setRiskFilter] = useState<RiskFilter>('all');
   const [termFilter, setTermFilter] = useState<TermFilter>('all');
@@ -106,7 +106,7 @@ export function MarketplaceView({
             Asset Marketplace
           </h1>
           <p className="text-sm text-[#52525B] mt-1.5">
-            Live price statistics, batch settlement countdowns, and projected profit rates across 12 equipment classes.
+            Explore an illustrative catalogue of electronics, industrial machinery, energy equipment and premium vehicles. Search, compare and model indicative terms before verified offerings launch.
           </p>
         </div>
 
@@ -174,11 +174,16 @@ export function MarketplaceView({
         </div>
       </div>
 
+      <div className="flex items-start gap-3 rounded-xl border border-[#F0D9CD] bg-[#FFF7F2] px-4 py-3.5 text-xs leading-relaxed text-[#805E4D]">
+        <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#FCE6D9] font-bold text-[#8F2F12]">i</span>
+        <p><strong className="text-[#74250E]">Illustrative catalogue — not live investment offers.</strong> Prices, 30-day changes, availability, utilization, valuation paths and target rates are example data. They are not sourced from verified operators and must not be treated as current market quotes or promised yields. Investment orders are disabled.</p>
+      </div>
+
       {/* Marketplace Summary Bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-[#E4E4E7] rounded-xl overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-r lg:border-b-0 border-[#E4E4E7]">
           <p className="text-[11px] font-medium text-[#52525B] mb-1">
-            Total Offering Value
+            Illustrative Catalogue Value
           </p>
           <p className="font-mono text-lg sm:text-xl font-semibold text-[#111317] tabular-nums">
             {formatCurrency(stats.totalVolumeCents, false, currency, rates)}
@@ -186,7 +191,7 @@ export function MarketplaceView({
         </div>
         <div className="p-4 sm:p-5 border-b lg:border-r lg:border-b-0 border-[#E4E4E7]">
           <p className="text-[11px] font-medium text-[#52525B] mb-1">
-            Weighted Avg Return
+            Weighted Target Rate
           </p>
           <p className="font-mono text-lg sm:text-xl font-semibold text-[#C2410C] tabular-nums">
             +{formatRate(stats.avgReturnBps)}
@@ -194,7 +199,7 @@ export function MarketplaceView({
         </div>
         <div className="p-4 sm:p-5 border-r border-[#E4E4E7]">
           <p className="text-[11px] font-medium text-[#52525B] mb-1">
-            Open Units Remaining
+            Sample Units
           </p>
           <p className="font-mono text-lg sm:text-xl font-semibold text-[#111317] tabular-nums">
             {stats.openUnits} units
@@ -344,7 +349,7 @@ export function MarketplaceView({
                   <th className="text-right px-3 py-3">Unit Price</th>
                   <th className="text-right px-3 py-3">30d Trend</th>
                   <th className="text-right px-3 py-3">Projected</th>
-                  <th className="text-right px-3 py-3">Closes In</th>
+                  <th className="text-right px-3 py-3">Term</th>
                   <th className="text-right px-3 py-3">Util</th>
                   <th className="text-right px-5 py-3">Action</th>
                 </tr>
@@ -352,7 +357,6 @@ export function MarketplaceView({
               <tbody className="divide-y divide-[#ECECEE]">
                 {filteredAssets.map((asset) => {
                   const isPositive = asset.priceChange30dPct >= 0;
-                  const offeringRemaining = getOfferingRemainingMs(asset, mountEpochMs, nowMs);
                   return (
                     <tr key={asset.id} className="hover:bg-[#FFF7ED]/40 transition-colors">
                       <td className="px-5 py-3.5">
@@ -387,7 +391,7 @@ export function MarketplaceView({
                         +{formatRate(asset.returnRateBps)}
                       </td>
                       <td className="px-3 py-3.5 text-right font-mono text-xs text-[#B45309] tabular-nums whitespace-nowrap">
-                        {formatCountdown(offeringRemaining)}
+                        {asset.termDays} days
                       </td>
                       <td className="px-3 py-3.5 text-right font-mono text-xs text-[#52525B] tabular-nums whitespace-nowrap">
                         {asset.utilizationPct}%
@@ -398,7 +402,7 @@ export function MarketplaceView({
                           onClick={() => onSelectAsset(asset)}
                           className="px-3 py-1.5 text-xs font-semibold text-white bg-[#111317] hover:bg-[#C2410C] rounded-md transition-colors cursor-pointer"
                         >
-                          Invest
+                          View details
                         </button>
                       </td>
                     </tr>
@@ -415,11 +419,6 @@ export function MarketplaceView({
             const isCompared = compareIds.includes(asset.id);
             const soldPct = Math.round(
               ((asset.totalUnits - asset.availableUnits) / asset.totalUnits) * 100
-            );
-            const offeringRemaining = getOfferingRemainingMs(
-              asset,
-              mountEpochMs,
-              nowMs
             );
             const isPositiveDelta = asset.priceChange30dPct >= 0;
 
@@ -559,14 +558,14 @@ export function MarketplaceView({
 
                     <div className="flex items-center justify-between gap-3 pt-1">
                       <span className="text-[11px] text-[#52525B] truncate">
-                        {asset.riskTier} · {asset.utilizationPct}% util
+                        Indicative · {asset.riskTier} example
                       </span>
                       <button
                         type="button"
                         onClick={() => onSelectAsset(asset)}
                         className="px-4 py-2 text-xs font-medium text-white bg-[#111317] hover:bg-[#C2410C] rounded-lg transition-colors cursor-pointer whitespace-nowrap min-h-[38px]"
                       >
-                        Invest / Details
+                        View details
                       </button>
                     </div>
                   </div>
