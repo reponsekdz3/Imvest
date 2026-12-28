@@ -9,7 +9,7 @@ import { HeaderBar } from './components/HeaderBar';
 import { ManagementView } from './components/ManagementView';
 import { MarketplaceView } from './components/MarketplaceView';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { OverviewView } from './components/OverviewView';
+import { HomeOverview } from './components/HomeOverview';
 import { PortfolioView } from './components/PortfolioView';
 import { WalletView } from './components/WalletView';
 import { CATALOG_ASSETS } from './data/catalog';
@@ -548,19 +548,18 @@ function AppShell() {
             </div>
           </div>
         ) : activeView === 'overview' ? (
-          <OverviewView
+          <HomeOverview
             summary={summary}
+            assets={marketAssets}
             featuredAssets={featuredAssets}
             totalCatalogCount={marketAssets.length}
-            recentTransactions={state.transactions}
-            activePositions={activePositions}
-            maturedPositions={maturedPositions}
             currency={currency}
             rates={rates}
             fxSource={fxSource}
             benchmarks={benchmarks}
             benchmarksSource={benchmarksSource}
             nowMs={nowMs}
+            isAdmin={isAdmin}
             onNavigate={handleNavigate}
             onSelectAsset={setSelectedAsset}
             onOpenDeposit={handleOpenDeposit}

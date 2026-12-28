@@ -173,6 +173,18 @@ service cloud.firestore {
           && isOwner(userId);
       }
     }
+    // Read-only public aggregates published by trusted ledger services.
+    match /marketMetrics/{assetId} {
+      allow get, list: if resource.data.visibility == 'public'
+        && resource.data.source == 'ledger';
+      allow create, update, delete: if false;
+    }
+    // Privacy-filtered, trusted server-authored activity.
+    match /marketActivity/{eventId} {
+      allow get, list: if resource.data.visibility == 'public'
+        && resource.data.source == 'ledger';
+      allow create, update, delete: if false;
+    }
     match /assets/{assetId} {
       allow get, list: if (request.auth != null && request.auth.token.admin == true)
         || resource.data.status == 'published';
