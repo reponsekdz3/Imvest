@@ -10,7 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { CATEGORY_LABELS } from '../data/catalog';
-import type { CatalogAsset, CurrencyCode, CycleMode } from '../types';
+import type { CatalogAsset, CurrencyCode } from '../types';
 import {
   calculateProjectedReturn,
   formatCurrency,
@@ -29,7 +29,6 @@ interface AssetDetailDrawerProps {
   mountEpochMs: number;
   onClose: () => void;
   onToggleWatchlist: (assetId: string) => void;
-  onConfirmPurchase: (asset: CatalogAsset, units: number, cycleMode: CycleMode) => void;
   onOpenDeposit: () => void;
 }
 
@@ -43,14 +42,11 @@ export function AssetDetailDrawer({
   mountEpochMs,
   onClose,
   onToggleWatchlist,
-  onConfirmPurchase,
   onOpenDeposit,
 }: AssetDetailDrawerProps) {
   void nowMs;
   void mountEpochMs;
-  void onConfirmPurchase;
   const [units, setUnits] = useState(1);
-  const cycleMode: CycleMode = 'standard';
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
