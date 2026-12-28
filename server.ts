@@ -2,7 +2,6 @@ import express from 'express';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
-import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 
 dotenv.config();
@@ -219,22 +218,6 @@ async function fetchMacroBenchmarks(forceRefresh = false) {
   return macroCache;
 }
 
-function getStripeKey(): string | null {
-  const key = process.env.STRIPE_SECRET_KEY?.trim();
-  if (!key || key.length < 16 || key.includes('MY_STRIPE')) return null;
-  return key;
-}
-
-function safeOrigin(req: express.Request): string {
-  const appUrl = process.env.APP_URL?.trim();
-  if (appUrl && /^https?:\/\//i.test(appUrl)) {
-    return appUrl.replace(/\/+$/, '');
-  }
-  const proto = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
-  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000');
-  return `${proto}://${host}`;
-}
-
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
@@ -248,7 +231,7 @@ async function startServer() {
       services: {
         fxFeed: fxCache?.source ?? 'pending',
         macroFeed: macroCache?.source ?? 'pending',
-        paymentGateway: getStripeKey() ? 'live' : 'sandbox',
+        paymentGateway: 'disabled',
       },
     });
   });
@@ -290,153 +273,34 @@ async function startServer() {
   });
 
   app.get('/api/payments/status', (_req, res) => {
-    const stripeKey = getStripeKey();
     res.json({
-      mode: 'sandbox',
-      provider: 'Payments disabled — secure settlement integration required',
+      mode: 'disabled',
+      provider: 'Payments unavailable — verified provider onboarding required',
       supportsHostedCheckout: false,
       supportedCurrencies: SUPPORTED_CURRENCIES,
       depositMethods: [],
-      payoutRail: 'Unavailable until verified payout-provider onboarding is complete',
+      payoutRail: 'Unavailable until provider beneficiary verification and payout reconciliation are enabled',
     });
   });
 
-  app.post('/api/payments/checkout', async (req, res) => {
-    const body = req.body as Record<string, unknown>;
-    const amountCents = Number(body?.amountCents);
-    const currencyRaw = String(body?.currency || 'USD').toUpperCase();
-    const methodRaw = String(body?.method || 'card_hosted');
-
-    if (!Number.isInteger(amountCents) || amountCents < 10_000 || amountCents > 100_000_000) {
-      res.status(400).json({
-        error: 'Deposit amount must be between $100.00 and $1,000,000.00 (USD equivalent).',
-      });
-      return;
-    }
-
-    const currency = SUPPORTED_CURRENCIES.includes(currencyRaw as CurrencyCode)
-      ? (currencyRaw as CurrencyCode)
-      : 'USD';
-
-    const allowedMethods: Record<string, string> = {
-      card_hosted: 'Hosted Card Checkout',
-      ach_bank: 'ACH Bank Transfer',
-      wire_desk: 'Treasury Wire Transfer',
-    };
-    const methodLabel = allowedMethods[methodRaw];
-    if (!methodLabel) {
-      res.status(400).json({ error: 'Invalid deposit payment method selected.' });
-      return;
-    }
-
-    // Fail closed: this app currently has no authenticated payment intent,
-    // durable pending-deposit record, or verified Stripe webhook ledger.
-    // A checkout redirect or browser return URL must never credit an investor wallet.
+  app.post('/api/payments/checkout', (_req, res) => {
+    // Fail closed. No authenticated financial intent, payment-provider
+    // verification webhook, idempotent server ledger, or custody account
+    // is configured in this deployment. Browser redirects cannot credit funds.
     res.status(503).json({
-      error: 'Deposits are temporarily disabled while secure account binding and webhook settlement are being completed. No money has been taken.',
+      error: 'Deposits are not available yet. No charge was made and no wallet balance was changed.',
       code: 'PAYMENTS_NOT_READY',
     });
-    return;
-
-    const fx = await fetchLiveFxRates();
-    const convertedDisplayAmount = Number(((amountCents / 100) * fx.rates[currency]).toFixed(2));
-    const sessionId = `chk_${crypto.randomBytes(6).toString('hex')}`;
-    const stripeKey = getStripeKey();
-
-    if (stripeKey && methodRaw === 'card_hosted') {
-      try {
-        const origin = safeOrigin(req);
-        const params = new URLSearchParams({
-          mode: 'payment',
-          success_url: `${origin}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-          cancel_url: `${origin}/?checkout=cancelled`,
-          'line_items[0][quantity]': '1',
-          'line_items[0][price_data][currency]': 'usd',
-          'line_items[0][price_data][unit_amount]': String(amountCents),
-          'line_items[0][price_data][product_data][name]': 'Meridian Assets Account Deposit',
-        });
-
-        const stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${stripeKey}`,
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: params.toString(),
-        });
-
-        if (!stripeRes.ok) {
-          res.status(502).json({ error: 'Payment gateway declined session creation.' });
-          return;
-        }
-
-        const session = (await stripeRes.json()) as { id?: string; url?: string };
-        if (session.url && session.id) {
-          res.json({
-            mode: 'live',
-            sessionId: session.id,
-            checkoutUrl: session.url,
-            status: 'requires_redirect',
-            amountCents,
-            currency,
-            convertedDisplayAmount,
-            fxRate: fx.rates[currency],
-            feeCents: 0,
-            methodLabel,
-            createdAtMs: Date.now(),
-          });
-          return;
-        }
-      } catch {
-        res.status(502).json({ error: 'Unable to reach Stripe Checkout gateway.' });
-        return;
-      }
-    }
-
-    res.json({
-      mode: 'sandbox',
-      sessionId,
-      status: 'confirmed',
-      amountCents,
-      currency,
-      convertedDisplayAmount,
-      fxRate: fx.rates[currency],
-      feeCents: 0,
-      methodLabel,
-      createdAtMs: Date.now(),
-    });
   });
 
-  app.post('/api/payments/payout', async (req, res) => {
-    const body = req.body as Record<string, unknown>;
-    const amountCents = Number(body?.amountCents);
-    const bankName = String(body?.bankName || '').trim().slice(0, 64);
-    const accountHolder = String(body?.accountHolder || '').trim().slice(0, 80);
-    const last4 = String(body?.last4 || '').replace(/\D/g, '');
-    const accountType = body?.accountType === 'savings' ? 'savings' : 'checking';
-
-    if (!Number.isInteger(amountCents) || amountCents < 5_000 || amountCents > 100_000_000) {
-      res.status(400).json({
-        error: 'Payout amount must be between $50.00 and $1,000,000.00.',
-      });
-      return;
-    }
-
-    if (!bankName || !accountHolder || last4.length !== 4) {
-      res.status(400).json({
-        error: 'Select a valid connected bank account (masked last 4 digits only).',
-      });
-      return;
-    }
-
-    // Fail closed: a masked bank label is not a verified payout destination.
-    // Do not debit a wallet or display a successful transfer without provider
-    // onboarding, beneficiary verification, idempotency, and webhook reconciliation.
+  app.post('/api/payments/payout', (_req, res) => {
+    // A bank name and masked account digits are not a verified beneficiary.
+    // Do not reserve, debit, or report a transfer until the payout provider
+    // confirms ownership and transfer completion to the server.
     res.status(503).json({
-      error: 'Withdrawals are temporarily disabled until verified payout-provider onboarding and ledger reconciliation are available.',
+      error: 'Withdrawals are not available yet. No payout was sent and no wallet balance was changed.',
       code: 'PAYOUTS_NOT_READY',
     });
-    return;
   });
 
   const distDir = path.resolve(__dirname, 'dist');
@@ -461,7 +325,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Meridian Assets server listening on http://localhost:${PORT}`);
+    console.log(`Imvest server listening on http://localhost:${PORT}`);
   });
 }
 
