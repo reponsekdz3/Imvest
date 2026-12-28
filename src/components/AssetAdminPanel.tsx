@@ -96,6 +96,7 @@ export function AssetAdminPanel({ assets, loading, onChanged }: AssetAdminPanelP
     const available = Number(form.available);
     const total = Number(form.total);
     if (!id || !form.title.trim() || !form.code.trim()) return setError('Enter an asset name and unique asset code.');
+    if (!editingId && assets.some((asset) => asset.id === id)) return setError('That asset code already exists. Choose a unique code.');
     if (![price, profit, minimum, term, available, total].every(Number.isFinite)) return setError('Check all numeric fields.');
     if (price <= 0 || profit <= 0 || profit > 100 || minimum < 0 || minimum > profit) return setError('Price must be positive; profit target must be 0.01–100% and minimum must not exceed it.');
     if (!Number.isInteger(term) || term < 1 || term > 1825 || !Number.isInteger(total) || total < 1 || !Number.isInteger(available) || available < 0 || available > total) return setError('Check term and inventory. Available units cannot exceed total units.');
