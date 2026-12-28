@@ -38,6 +38,19 @@ Copy `.env.example` to `.env` and configure only server-side secrets in the depl
 - Wallet: deposit and payout interface (financial routes currently fail closed).
 - Management: watchlists, alerts, and settings.
 
+## Quality gates
+
+Run the automated checks before proposing a release:
+
+```bash
+bun install --frozen-lockfile
+bun run lint
+bun run test
+bun run build
+```
+
+The investment-math tests use explicit fixtures and assert that new accounts start with zero balances and no fabricated positions or transactions. These are calculation and validation tests, not proof that payment rails, asset custody, or investment execution are live.
+
 ## Financial safety status
 
 **Imvest is not currently production-ready for real-money investment or payouts.** The app uses Firebase Authentication and Firestore for account/profile and saved-item workspace data, but does not yet have a server-authoritative financial ledger. Financial Firestore writes from browser clients are denied by the current rules.
