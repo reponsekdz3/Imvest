@@ -179,15 +179,15 @@ async function auth(req: Request, admin = false) {
   const c = await verifyToken(h.slice(7));
   return c && (!admin || c.admin === true) ? c : null;
 }
-function hmacValid(raw: Buffer, signature: string, timestamp: string, secret: string) {
+export function verifyProviderWebhookSignature(raw: Buffer, signature: string, timestamp: string, secret: string, nowMs = Date.now()) {
   const t = Number(timestamp);
-  if (!Number.isSafeInteger(t) || Math.abs(Date.now() / 1000 - t) > 300) return false;
+  if (!Number.isSafeInteger(t) || Math.abs(nowMs / 1000 - t) > 300) return false;
   return hexEqual(signature, createHmac('sha256', secret).update(timestamp + '.').update(raw).digest('hex'));
 }
-function stripeSignatureValid(raw: Buffer, header: string, secret: string) {
+export function verifyStripeWebhookSignature(raw: Buffer, header: string, secret: string, nowMs = Date.now()) {
   const parts = header.split(',').map((x) => x.trim().split('='));
   const t = parts.find((x) => x[0] === 't')?.[1] || '';
-  if (!/^\d+$/.test(t) || Math.abs(Date.now() / 1000 - Number(t)) > 300) return false;
+  if (!/^\d+$/.test(t) || Math.abs(nowMs / 1000 - Number(t)) > 300) return false;
   const expected = createHmac('sha256', secret).update(t + '.').update(raw).digest();
   return parts.filter((x) => x[0] === 'v1').some((x) => {
     const s = x[1] || ''; if (!/^[a-f0-9]{64}$/i.test(s)) return false;
@@ -209,6 +209,8 @@ function launchBlockers() {
   if (!process.env.IMVEST_CUSTODY_APPROVAL_REFERENCE) out.push('Client-funds custody/safeguarding approval evidence is missing.');
   if (!process.env.IMVEST_INDEPENDENT_SECURITY_AUDIT_REFERENCE) out.push('Independent production security audit reference is missing.');
   if (process.env.IMVEST_FINANCIAL_LAUNCH_APPROVED !== 'true') out.push('Financial launch approval switch is disabled.');
+  if (!process.env.IMVEST_RECONCILIATION_CONTROL_REFERENCE) out.push('Provider-to-ledger reconciliation control is not recorded.');
+  if (!process.env.IMVEST_REFUND_DISPUTE_CONTROL_REFERENCE) out.push('Refund and dispute handling control is not recorded.');
   if (process.env.IMVEST_ENABLE_REAL_DEPOSITS !== 'true') out.push('Real deposits are disabled by the operator.');
   return out;
 }
@@ -222,18 +224,17 @@ async function complianceFailure(uid: string): Promise<string | null> {
   if (p.provider !== process.env.IMVEST_KYC_PROVIDER || !p.providerReference || !p.screeningReference
     || !Number(p.verifiedAtMs) || Number(p.verifiedAtMs) < Date.now() - 365 * 86400000
     || Number(p.verifiedAtMs) > Date.now() + 300000) return 'Provider verification is missing, expired or from an unconfigured provider.';
+  if (Number(p.expiresAtMs) <= Date.now()) return 'Provider verification has expired.';
   return null;
 }
 async function postDepositJournal(uid: string, intentId: string, sessionId: string, amount: number) {
   const txId = sha('deposit:' + intentId);
   if (await db.get('financialIdempotency', txId)) return txId;
-  const lines = [
+  const lines: Array<{ accountId: string; side: 'debit' | 'credit'; normalSide: 'debit' | 'credit'; amountMinor: number; ownerUid?: string }> = [
     { accountId: 'platform_cash_clearing_USD', side: 'debit', normalSide: 'debit', amountMinor: amount },
     { accountId: 'investor_' + sha(uid).slice(0, 32) + '_available_USD', side: 'credit', normalSide: 'credit', amountMinor: amount, ownerUid: uid },
   ];
-  const debit = lines.filter((x) => x.side === 'debit').reduce((s, x) => s + x.amountMinor, 0);
-  const credit = lines.filter((x) => x.side === 'credit').reduce((s, x) => s + x.amountMinor, 0);
-  if (debit !== credit || !Number.isSafeInteger(amount) || amount <= 0) throw new Error('Journal is not balanced.');
+  if (!validateBalancedJournal(lines, amount)) throw new Error('Journal is not balanced.');
   const wallet = await db.get('users', uid);
   if (!wallet) throw new Error('Investor wallet projection is missing.');
   const accounts = await Promise.all(lines.map((x) => db.get('ledgerAccounts', x.accountId)));
@@ -293,7 +294,7 @@ async function stripePost(path: string, form: URLSearchParams, key: string) {
 }
 async function processStripe(raw: Buffer, signature: string) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET || '';
-  if (!secret || !stripeSignatureValid(raw, signature, secret)) throw new Error('Invalid Stripe signature.');
+  if (!secret || !verifyStripeWebhookSignature(raw, signature, secret)) throw new Error('Invalid Stripe signature.');
   const event = JSON.parse(raw.toString('utf8')) as Obj;
   if (typeof event.id !== 'string' || typeof event.type !== 'string') throw new Error('Invalid Stripe event.');
   if (event.type !== 'checkout.session.completed') return;
@@ -325,7 +326,7 @@ export function registerRawFinancialWebhooks(app: Express) {
   app.post('/api/compliance/provider-webhook', express.raw({ type: 'application/json', limit: '64kb' }), async (req: Request, res: Response) => {
     if (!Buffer.isBuffer(req.body)) { res.status(400).json({ error: 'Raw body required.' }); return; }
     const secret = process.env.IMVEST_KYC_WEBHOOK_SECRET || '';
-    if (!secret || !hmacValid(req.body, req.header('x-imvest-provider-signature') || '', req.header('x-imvest-provider-timestamp') || '', secret)) {
+    if (!secret || !verifyProviderWebhookSignature(req.body, req.header('x-imvest-provider-signature') || '', req.header('x-imvest-provider-timestamp') || '', secret)) {
       res.status(401).json({ error: 'Invalid compliance-provider signature.' }); return;
     }
     try {
@@ -364,6 +365,17 @@ export function registerRawFinancialWebhooks(app: Express) {
   });
 }
 
+async function stripeGet(path: string): Promise<Obj> {
+  const secret = process.env.STRIPE_SECRET_KEY;
+  if (!secret) throw new Error('Stripe secret missing.');
+  const r = await fetch('https://api.stripe.com/v1' + path, {
+    headers: { Authorization: 'Bearer ' + secret }, cache: 'no-store', signal: AbortSignal.timeout(15000),
+  });
+  const d = await r.json().catch(() => ({})) as Obj;
+  if (!r.ok) throw new Error('Payment provider reconciliation lookup failed.');
+  return d;
+}
+
 export function registerFinancialRoutes(app: Express) {
   app.get('/api/financial/readiness', async (req, res) => {
     if (!(await auth(req, true))) { res.status(403).json({ error: 'Administrator authentication required.' }); return; }
@@ -381,6 +393,41 @@ export function registerFinancialRoutes(app: Express) {
       res.setHeader('Cache-Control', 'no-store');
       res.json({ events });
     } catch { res.status(503).json({ error: 'Security audit stream is unavailable.' }); }
+  });
+  app.get('/api/admin/payments/reconciliation', async (req, res) => {
+    const c = await auth(req, true);
+    if (!c) { res.status(403).json({ error: 'Administrator authentication required.' }); return; }
+    if (!db.configured() || !process.env.STRIPE_SECRET_KEY) { res.status(503).json({ error: 'Reconciliation dependencies are not configured.' }); return; }
+    try {
+      const intents = await db.recent('paymentIntents', 100);
+      const checked: Obj[] = []; const exceptions: Obj[] = [];
+      for (const intent of intents) {
+        const intentId = clean(intent.intentId, 64);
+        const sessionId = clean(intent.stripeSessionId, 128);
+        if (!intentId || !sessionId) continue;
+        const provider = await stripeGet('/checkout/sessions/' + encodeURIComponent(sessionId));
+        const paid = provider.payment_status === 'paid';
+        const ledger = await db.get('financialIdempotency', sha('deposit:' + intentId));
+        const matches = paid === (intent.status === 'paid') && paid === Boolean(ledger)
+          && Number(provider.amount_total) === Number(intent.amountMinor)
+          && clean(provider.currency, 8).toUpperCase() === 'USD';
+        const row = { intentId, sessionId, internalStatus: intent.status, providerStatus: clean(provider.payment_status, 24),
+          amountMinor: Number(intent.amountMinor), ledgerPosted: Boolean(ledger), matches };
+        checked.push(row);
+        if (!matches) exceptions.push(row);
+      }
+      await db.create('securityAuditEvents', sha(randomUUID()), {
+        action: 'payments.reconciliation.executed', actorUid: c.sub, resourceType: 'payment_intents',
+        resourceId: 'recent-100', outcome: exceptions.length ? 'exception' : 'success',
+        metadata: { checked: checked.length, exceptionCount: exceptions.length }, createdAtMs: Date.now(),
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ checked: checked.length, exceptionCount: exceptions.length, exceptions, checkedAtMs: Date.now(),
+        note: 'Read-only reconciliation report. Exceptions require manual investigation; this endpoint never changes balances.' });
+    } catch (e) {
+      console.error(JSON.stringify({ level: 'error', event: 'payment_reconciliation_failed', actorUid: c.sub, reason: e instanceof Error ? e.message : 'unknown' }));
+      res.status(503).json({ error: 'Provider reconciliation could not be completed.' });
+    }
   });
   app.get('/api/compliance/status', async (req, res) => {
     const c = await auth(req);

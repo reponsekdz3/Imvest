@@ -68,3 +68,7 @@ Set the additional server secrets listed in .env.example. Launch switches and ev
 - Export Cloud Run/hosting structured logs and Firestore audit records to a separately controlled retention destination. Configure alerts for webhook failures, repeated 401/403/429 responses, ledger commit conflicts, provider reconciliation mismatches, and sudden changes in deposit volume.
 - Incident response: set IMVEST_ENABLE_REAL_DEPOSITS=false and IMVEST_FINANCIAL_LAUNCH_APPROVED=false; disable provider webhooks at the provider; preserve audit and provider event IDs; rotate provider and service-account credentials; reconcile every provider event against ledger transaction and account totals before restoring service.
 - Backups and point-in-time recovery must be enabled and restore-tested for the Firestore database. A backup is not a substitute for provider-side settlement reconciliation.
+
+
+- An administrator-only read-only reconciliation endpoint compares recent Stripe Checkout sessions, internal payment intent state, and ledger idempotency records. It records exception counts but does not auto-adjust balances.
+- Real deposits also require explicit operational controls for refunds, disputes and reconciliation. A Stripe webhook for successful checkout alone is not a complete payment lifecycle.
