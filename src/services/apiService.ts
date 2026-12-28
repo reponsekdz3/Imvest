@@ -106,7 +106,7 @@ export async function fetchPaymentStatus(): Promise<PaymentGatewayStatus> {
 }
 
 export interface CheckoutSessionResult {
-  mode: 'live' | 'sandbox';
+  mode: 'live' | 'disabled';
   sessionId: string;
   checkoutUrl?: string;
   status: 'requires_redirect' | 'confirmed';
@@ -137,7 +137,7 @@ export async function createDepositCheckout(params: {
 }
 
 export interface PayoutApiResult {
-  mode: 'live_pending_connect' | 'sandbox';
+  mode: 'live' | 'disabled';
   transferId: string;
   status: 'processing';
   amountCents: number;
