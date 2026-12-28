@@ -643,7 +643,6 @@ function AppShell() {
         mountEpochMs={mountEpochRef.current}
         onClose={() => setSelectedAsset(null)}
         onToggleWatchlist={handleToggleWatchlist}
-        onConfirmPurchase={handleConfirmPurchase}
         onOpenDeposit={handleOpenDeposit}
       />
 
