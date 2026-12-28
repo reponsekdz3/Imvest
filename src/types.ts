@@ -1,6 +1,6 @@
 export type AssetCategory = 'electronics' | 'drilling' | 'vehicles' | 'energy' | 'industrial';
 
-export type CycleMode = 'standard' | 'express_demo';
+export type CycleMode = 'standard';
 
 export type PositionStatus = 'active' | 'settled';
 
@@ -79,7 +79,7 @@ export interface PayoutTransfer {
   destinationLabel: string;
   estimatedArrival: string;
   status: 'processing' | 'settled';
-  mode: 'live_pending_connect' | 'sandbox';
+  mode: 'live' | 'live_pending_connect' | 'sandbox' | 'disabled';
   createdAtMs: number;
 }
 
@@ -151,7 +151,7 @@ export interface ManagementSettings {
 }
 
 export interface PaymentGatewayStatus {
-  mode: 'live' | 'sandbox';
+  mode: 'disabled' | 'live' | 'sandbox';
   provider: string;
   supportsHostedCheckout: boolean;
   supportedCurrencies: CurrencyCode[];

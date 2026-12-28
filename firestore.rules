@@ -46,10 +46,10 @@ service cloud.firestore {
         ])
         && data.uid is string && data.uid == userId && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
-        && data.availableBalanceCents is number && data.availableBalanceCents >= 0 && data.availableBalanceCents <= 100000000000
-        && data.totalDepositedCents is number && data.totalDepositedCents >= 0 && data.totalDepositedCents <= 100000000000
-        && data.totalWithdrawnCents is number && data.totalWithdrawnCents >= 0 && data.totalWithdrawnCents <= 100000000000
-        && data.totalProfitSettledCents is number && data.totalProfitSettledCents >= 0 && data.totalProfitSettledCents <= 100000000000
+        && data.availableBalanceCents is number && data.availableBalanceCents == 0
+        && data.totalDepositedCents is number && data.totalDepositedCents == 0
+        && data.totalWithdrawnCents is number && data.totalWithdrawnCents == 0
+        && data.totalProfitSettledCents is number && data.totalProfitSettledCents == 0
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -82,7 +82,7 @@ service cloud.firestore {
         && data.expectedPayoutCents is number && data.expectedPayoutCents == data.principalCents + data.expectedProfitCents
         && data.termDays is number && data.termDays >= 1 && data.termDays <= 1825
         && data.durationMs is number && data.durationMs >= 1000
-        && data.cycleMode in ['standard', 'express_demo']
+        && data.cycleMode == 'standard'
         && data.startedAtMs is number && data.startedAtMs > 0
         && data.maturesAtMs is number && data.maturesAtMs >= data.startedAtMs
         && data.status in ['active', 'settled']
@@ -129,72 +129,31 @@ service cloud.firestore {
         && isValidWallet(incoming(), userId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
+      // Clients may edit profile display text only. Financial fields are server-owned.
       allow update: if isVerifiedUser()
         && isValidId(userId)
         && isOwner(userId)
-        && isValidWallet(incoming(), userId)
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
+        && incoming().displayName is string
+        && incoming().displayName.size() >= 1
+        && incoming().displayName.size() <= 80
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName',
-          'availableBalanceCents',
-          'totalDepositedCents',
-          'totalWithdrawnCents',
-          'totalProfitSettledCents',
-          'updatedAt'
-        ]);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
       allow delete: if false;
 
       match /investments/{investmentId} {
         allow get: if isValidId(userId) && isValidId(investmentId) && isOwner(userId);
         allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isVerifiedUser()
-          && isValidId(userId)
-          && isValidId(investmentId)
-          && isOwner(userId)
-          && isValidInvestment(incoming(), userId, investmentId)
-          && incoming().status == 'active'
-          && incoming().settledAtMs == 0
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
-        allow update: if isVerifiedUser()
-          && isValidId(userId)
-          && isValidId(investmentId)
-          && isOwner(userId)
-          && isValidInvestment(incoming(), userId, investmentId)
-          && existing().status == 'active'
-          && incoming().ownerId == existing().ownerId
-          && incoming().id == existing().id
-          && incoming().assetId == existing().assetId
-          && incoming().principalCents == existing().principalCents
-          && incoming().expectedProfitCents == existing().expectedProfitCents
-          && incoming().expectedPayoutCents == existing().expectedPayoutCents
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && (
-            (incoming().status == 'settled'
-              && incoming().settledAtMs > 0
-              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'settledAtMs', 'updatedAt']))
-            || (incoming().status == 'active'
-              && incoming().maturesAtMs <= existing().maturesAtMs
-              && incoming().diff(existing()).affectedKeys().hasOnly(['maturesAtMs', 'updatedAt']))
-          );
-        allow delete: if false;
+        // All positions are written and settled by a trusted server-side ledger.
+        allow create, update, delete: if false;
       }
 
       match /transactions/{transactionId} {
         allow get: if isValidId(userId) && isValidId(transactionId) && isOwner(userId);
         allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow create: if isVerifiedUser()
-          && isValidId(userId)
-          && isValidId(transactionId)
-          && isOwner(userId)
-          && isValidTransaction(incoming(), userId, transactionId)
-          && incoming().createdAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
-        allow update, delete: if false;
+        // Ledger rows are append-only and may only be created by trusted server code.
+        allow create, update, delete: if false;
       }
 
       match /watchlist/{assetId} {

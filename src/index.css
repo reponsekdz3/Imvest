@@ -1,45 +1,68 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Space Grotesk", system-ui, sans-serif;
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Manrope", system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-accent: #C2410C;
-  --color-accent-hover: #9A3412;
-  --color-accent-deep: #7C2D12;
-  --color-accent-soft: #FFF7ED;
-  --color-canvas: #F6F6F7;
-  --color-ink: #111317;
-  --color-border-subtle: #E4E4E7;
+  --color-accent: #8F2F12;
+  --color-accent-hover: #74250E;
+  --color-accent-deep: #4B1B0D;
+  --color-accent-soft: #FFF1E8;
+  --color-canvas: #FAF8F6;
+  --color-ink: #171412;
+  --color-border-subtle: #E9E1DC;
 }
 
 @layer base {
   html {
+    min-height: 100%;
     font-family: var(--font-sans);
-    background-color: var(--color-canvas);
+    background: var(--color-canvas);
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
   }
-
-  h1, h2, h3, h4 {
-    font-family: var(--font-display);
-    text-wrap: balance;
+  body, #root { min-height: 100%; }
+  body { background: var(--color-canvas); }
+  h1, h2, h3, h4 { font-family: var(--font-display); text-wrap: balance; }
+  button, a, input, select, textarea { outline-color: #8F2F12; }
+  button:focus-visible, a:focus-visible, input:focus-visible,
+  select:focus-visible, textarea:focus-visible {
+    outline: 2px solid #8F2F12;
+    outline-offset: 3px;
   }
+  ::selection { background: #F6D4C3; color: #4B1B0D; }
+}
 
-  button, a, input, select, textarea {
-    outline-color: #C2410C;
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+@layer components {
+  .imvest-shell {
+    background:
+      radial-gradient(ellipse at 92% 0%, rgba(194, 65, 12, .055), transparent 28rem),
+      var(--color-canvas);
+  }
+  .imvest-panel {
+    border: 1px solid #E9E1DC;
+    border-radius: 1rem;
+    background: rgba(255,255,255,.96);
+    box-shadow: 0 8px 28px rgba(57, 30, 18, .045);
+  }
+  .imvest-accent-line {
+    background: linear-gradient(90deg, #74250E 0%, #C2410C 58%, #F4A261 100%);
   }
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
+@media (max-width: 1023px) {
+  main { scroll-margin-top: 4.5rem; }
+  .imvest-mobile-content { padding-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
 }
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: .01ms !important;
     scroll-behavior: auto !important;
   }
 }

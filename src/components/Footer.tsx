@@ -15,13 +15,13 @@ export function Footer({
 }: FooterProps) {
   return (
     <footer className="border-t border-[#E4E4E7] bg-white mt-12">
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-24 md:pb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[#52525B]">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-8 pb-28 lg:pb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[#52525B]">
         <div className="space-y-1">
           <p className="font-medium text-[#111317]">
-            Meridian Assets · Simulated Portfolio Workspace
+            Imvest · Tangible asset marketplace
           </p>
           <p className="leading-relaxed">
-            All balances, asset prices, deposits, and maturity payouts use paper funds for demonstration and financial modeling only.
+            Catalogue figures and projected rates are illustrative. Real deposits, investment orders, contract settlement and payouts are not enabled.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 shrink-0">

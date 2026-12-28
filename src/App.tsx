@@ -15,8 +15,6 @@ import { WalletView } from './components/WalletView';
 import { CATALOG_ASSETS } from './data/catalog';
 import { auth, googleProvider } from './lib/firebase';
 import {
-  createBankPayoutRequest,
-  createDepositCheckout,
   fetchFxRates,
   fetchMacroBenchmarks,
   fetchMarketPulse,
@@ -24,10 +22,6 @@ import {
   fetchSystemHealth,
 } from './services/apiService';
 import {
-  commitAcceleratePositions,
-  commitPurchase,
-  commitSettlement,
-  commitWalletAndTransaction,
   loadLocalState,
   loadOrCreateCloudState,
   resetLocalState,
@@ -54,7 +48,6 @@ import type {
 } from './types';
 import {
   DEFAULT_FX_RATES,
-  calculateProjectedReturn,
   createDefaultBankAccounts,
   createDefaultManagementSettings,
   formatCurrency,
@@ -66,16 +59,12 @@ import {
 const CURRENCY_CYCLE: CurrencyCode[] = ['USD', 'EUR', 'GBP', 'CHF', 'CAD', 'JPY', 'AUD'];
 
 const DEFAULT_PAYMENT_STATUS: PaymentGatewayStatus = {
-  mode: 'sandbox',
-  provider: 'Meridian Sandbox Gateway',
-  supportsHostedCheckout: true,
+  mode: 'disabled',
+  provider: 'Payments not configured',
+  supportsHostedCheckout: false,
   supportedCurrencies: CURRENCY_CYCLE,
-  depositMethods: [
-    { id: 'card_hosted', label: 'Card via Hosted Checkout', feeBps: 0, eta: 'Instant' },
-    { id: 'ach_bank', label: 'ACH Bank Transfer', feeBps: 0, eta: '1–2 business days' },
-    { id: 'wire_desk', label: 'Treasury Wire Transfer', feeBps: 0, eta: 'Same day' },
-  ],
-  payoutRail: 'ACH / SEPA Connected Bank Account',
+  depositMethods: [],
+  payoutRail: 'Unavailable until approved provider onboarding and verification are complete',
 };
 
 const DEFAULT_BENCHMARKS: MacroBenchmark[] = [
@@ -93,20 +82,14 @@ const DEFAULT_PULSE: MarketPulseResponse = {
   latencyMs: 0,
   fxProvider: 'reference-rates',
   macroProvider: 'reference-indices',
-  categoryMomentum: [
-    { category: 'electronics', demandIndex: 94.2, trendPct: 6.1, avgUtilizationPct: 95 },
-    { category: 'drilling', demandIndex: 91.8, trendPct: 4.4, avgUtilizationPct: 94 },
-    { category: 'vehicles', demandIndex: 88.5, trendPct: 3.1, avgUtilizationPct: 90 },
-    { category: 'energy', demandIndex: 92.6, trendPct: 3.8, avgUtilizationPct: 96 },
-    { category: 'industrial', demandIndex: 89.4, trendPct: 2.9, avgUtilizationPct: 92 },
-  ],
+  categoryMomentum: [],
 };
 
 const DEFAULT_HEALTH: SystemHealthResponse = {
   ok: true,
   timestampMs: Date.now(),
   uptimeSec: 1,
-  services: { fxFeed: 'pending', macroFeed: 'pending', paymentGateway: 'sandbox' },
+  services: { fxFeed: 'pending', macroFeed: 'pending', paymentGateway: 'disabled' },
 };
 
 function AppShell() {
@@ -193,13 +176,13 @@ function AppShell() {
     const params = new URLSearchParams(window.location.search);
     const checkoutParam = params.get('checkout');
     if (checkoutParam === 'success') {
-      showToast('Hosted checkout completed. Verify funds in your wallet ledger.');
+      showToast('Payment return received. No balance was changed; funds require server-side provider verification.', 'error');
       setActiveView('wallet');
       params.delete('checkout');
       const nextUrl = `${window.location.pathname}${params.toString() ? `?${params}` : ''}`;
       window.history.replaceState({}, '', nextUrl);
     } else if (checkoutParam === 'cancelled') {
-      showToast('Checkout session was cancelled. No funds were charged.', 'error');
+      showToast('Checkout was cancelled. No funds were charged.', 'error');
       setActiveView('wallet');
       params.delete('checkout');
       const nextUrl = `${window.location.pathname}${params.toString() ? `?${params}` : ''}`;
@@ -371,26 +354,6 @@ function AppShell() {
     });
   };
 
-  const handleAddBankAccount = (
-    input: Omit<BankAccount, 'id' | 'isDefault' | 'addedAtMs'>
-  ) => {
-    const newAccount: BankAccount = {
-      ...input,
-      id: makeSafeId('bank'),
-      isDefault: bankAccounts.length === 0,
-      addedAtMs: Date.now(),
-    };
-    setState((prev) => {
-      const next = {
-        ...prev,
-        bankAccounts: [...(prev.bankAccounts ?? createDefaultBankAccounts()), newAccount],
-      };
-      saveLocalState(next);
-      return next;
-    });
-    showToast(`Linked ${input.bankName} ending •••• ${input.last4}.`);
-  };
-
   const handleRemoveBankAccount = (id: string) => {
     setState((prev) => {
       const current = prev.bankAccounts ?? createDefaultBankAccounts();
@@ -416,372 +379,39 @@ function AppShell() {
     showToast('Updated default payout bank account.');
   };
 
+  // No browser-side balance, investment, or settlement mutations are permitted.
+  // These operations must move to authenticated server endpoints backed by the ledger.
   const handleDepositCheckout = async (amountCents: number, method: string) => {
-    const session = await createDepositCheckout({
-      amountCents,
-      currency,
-      method,
-    });
-
-    if (session.mode === 'live' && session.checkoutUrl) {
-      window.location.assign(session.checkoutUrl);
-      return;
-    }
-
-    const ts = Date.now();
-    const nextBalance = state.wallet.availableBalanceCents + session.amountCents;
-    const nextWallet: UserWallet = {
-      ...state.wallet,
-      availableBalanceCents: nextBalance,
-      totalDepositedCents: state.wallet.totalDepositedCents + session.amountCents,
-      updatedAtMs: ts,
-    };
-    const tx: LedgerTransaction = {
-      id: makeSafeId('tx-dep'),
-      ownerId: nextWallet.uid,
-      type: 'deposit',
-      amountCents: session.amountCents,
-      balanceAfterCents: nextBalance,
-      referenceTitle: `Sandbox Deposit · ${session.sessionId.slice(-8).toUpperCase()}`,
-      investmentId: '',
-      method: session.methodLabel,
-      createdAtMs: ts,
-    };
-
-    setState((prev) => ({
-      ...prev,
-      wallet: nextWallet,
-      transactions: [tx, ...prev.transactions],
-    }));
-
-    if (user) {
-      await commitWalletAndTransaction(user.uid, nextWallet, tx);
-    }
-    showToast(
-      `Deposited ${formatCurrency(session.amountCents, true, currency, rates)} via ${session.methodLabel}.`
-    );
+    void amountCents;
+    void method;
+    throw new Error('Deposits are not available. No payment provider or verified webhook settlement is configured.');
   };
 
-  const handleWithdrawPayout = async (
-    amountCents: number,
-    bankAccount: BankAccount
-  ) => {
-    if (amountCents > state.wallet.availableBalanceCents) {
-      throw new Error('Insufficient wallet balance for this payout.');
-    }
-
-    const result = await createBankPayoutRequest({
-      amountCents,
-      bankName: bankAccount.bankName,
-      accountHolder: bankAccount.accountHolder,
-      accountType: bankAccount.accountType,
-      last4: bankAccount.last4,
-    });
-
-    const ts = Date.now();
-    const nextBalance = state.wallet.availableBalanceCents - amountCents;
-    const nextWallet: UserWallet = {
-      ...state.wallet,
-      availableBalanceCents: nextBalance,
-      totalWithdrawnCents: state.wallet.totalWithdrawnCents + amountCents,
-      updatedAtMs: ts,
-    };
-    const transfer: PayoutTransfer = {
-      id: result.transferId,
-      amountCents: result.amountCents,
-      destinationLabel: result.destinationLabel,
-      estimatedArrival: result.estimatedArrival,
-      status: result.status,
-      mode: result.mode,
-      createdAtMs: ts,
-    };
-    const tx: LedgerTransaction = {
-      id: makeSafeId('tx-wd'),
-      ownerId: nextWallet.uid,
-      type: 'withdrawal',
-      amountCents,
-      balanceAfterCents: nextBalance,
-      referenceTitle: `Bank Payout — ${result.destinationLabel}`,
-      investmentId: '',
-      method: 'ACH / SEPA Payout',
-      createdAtMs: ts,
-    };
-
-    setState((prev) => {
-      const next = {
-        ...prev,
-        wallet: nextWallet,
-        transactions: [tx, ...prev.transactions],
-        payoutTransfers: [transfer, ...(prev.payoutTransfers ?? [])],
-      };
-      saveLocalState(next);
-      return next;
-    });
-
-    if (user) {
-      await commitWalletAndTransaction(user.uid, nextWallet, tx);
-    }
-    showToast(
-      `Payout of ${formatCurrency(amountCents, true, currency, rates)} queued to ${result.destinationLabel}.`
-    );
+  const handleWithdrawPayout = async (amountCents: number, bankAccount: BankAccount) => {
+    void amountCents;
+    void bankAccount;
+    throw new Error('Withdrawals are not available. Provider-side bank verification and transfer reconciliation are not configured.');
   };
 
-  const handleConfirmPurchase = async (
-    asset: CatalogAsset,
-    units: number,
-    cycleMode: CycleMode
-  ) => {
-    const projection = calculateProjectedReturn(
-      asset.unitPriceCents,
-      units,
-      asset.returnRateBps,
-      asset.termDays
-    );
-    if (projection.principalCents > state.wallet.availableBalanceCents) {
-      showToast('Insufficient wallet balance.', 'error');
-      return;
-    }
-
-    const ts = Date.now();
-    const durationMs =
-      cycleMode === 'express_demo'
-        ? asset.expressSeconds * 1000
-        : asset.termDays * 24 * 3600 * 1000;
-
-    const posId = makeSafeId('inv');
-    const pos: InvestmentPosition = {
-      id: posId,
-      ownerId: state.wallet.uid,
-      assetId: asset.id,
-      assetTitle: asset.title,
-      category: asset.category,
-      units,
-      unitPriceCents: asset.unitPriceCents,
-      principalCents: projection.principalCents,
-      returnRateBps: asset.returnRateBps,
-      expectedProfitCents: projection.expectedProfitCents,
-      expectedPayoutCents: projection.expectedPayoutCents,
-      termDays: asset.termDays,
-      durationMs,
-      cycleMode,
-      startedAtMs: ts,
-      maturesAtMs: ts + durationMs,
-      status: 'active',
-      settledAtMs: 0,
-    };
-
-    const nextBalance = state.wallet.availableBalanceCents - projection.principalCents;
-    const nextWallet: UserWallet = {
-      ...state.wallet,
-      availableBalanceCents: nextBalance,
-      updatedAtMs: ts,
-    };
-    const tx: LedgerTransaction = {
-      id: makeSafeId('tx-inv'),
-      ownerId: nextWallet.uid,
-      type: 'investment',
-      amountCents: projection.principalCents,
-      balanceAfterCents: nextBalance,
-      referenceTitle: `${asset.title} (${units} unit${units === 1 ? '' : 's'})`,
-      investmentId: posId,
-      method: 'Wallet Balance',
-      createdAtMs: ts,
-    };
-
-    setState((prev) => ({
-      ...prev,
-      wallet: nextWallet,
-      investments: [pos, ...prev.investments],
-      transactions: [tx, ...prev.transactions],
-    }));
-    setSelectedAsset(null);
-    handleNavigate('portfolio');
-
-    if (user) {
-      await commitPurchase(user.uid, nextWallet, pos, tx);
-    }
-    showToast(
-      `Invested ${formatCurrency(projection.principalCents, true, currency, rates)} in ${asset.title}.`
-    );
+  const handleConfirmPurchase = async (asset: CatalogAsset, units: number, cycleMode: CycleMode) => {
+    void asset;
+    void units;
+    void cycleMode;
+    showToast('Investment execution is disabled until a verified asset contract and server-side ledger are live.', 'error');
   };
 
   const handleClaimPosition = async (positionId: string) => {
-    const target = state.investments.find((p) => p.id === positionId);
-    if (!target || target.status === 'settled') return;
-    if (!getPositionProgress(target, Date.now()).isMatured) return;
-
-    const ts = Date.now();
-    const nextBalance =
-      state.wallet.availableBalanceCents + target.expectedPayoutCents;
-    const nextWallet: UserWallet = {
-      ...state.wallet,
-      availableBalanceCents: nextBalance,
-      totalProfitSettledCents:
-        state.wallet.totalProfitSettledCents + target.expectedProfitCents,
-      updatedAtMs: ts,
-    };
-    const tx: LedgerTransaction = {
-      id: makeSafeId('tx-pay'),
-      ownerId: nextWallet.uid,
-      type: 'payout',
-      amountCents: target.expectedPayoutCents,
-      balanceAfterCents: nextBalance,
-      referenceTitle: `${target.assetTitle} — Principal + Profit`,
-      investmentId: target.id,
-      method: 'Maturity Settlement',
-      createdAtMs: ts,
-    };
-
-    setState((prev) => ({
-      ...prev,
-      wallet: nextWallet,
-      investments: prev.investments.map((p) =>
-        p.id === positionId ? { ...p, status: 'settled', settledAtMs: ts } : p
-      ),
-      transactions: [tx, ...prev.transactions],
-    }));
-
-    if (user) {
-      await commitSettlement(user.uid, nextWallet, target.id, ts, tx);
-    }
-    showToast(
-      `Settled ${formatCurrency(target.expectedPayoutCents, true, currency, rates)} (including +${formatCurrency(
-        target.expectedProfitCents,
-        true,
-        currency,
-        rates
-      )} profit).`
-    );
+    void positionId;
+    showToast('Settlement can only be processed by the server after contract cashflows are verified.', 'error');
   };
 
   const handleReinvestPosition = async (positionId: string) => {
-    const target = state.investments.find((p) => p.id === positionId);
-    if (!target || target.status === 'settled') return;
-    if (!getPositionProgress(target, Date.now()).isMatured) return;
-
-    const catalogMatch = CATALOG_ASSETS.find((a) => a.id === target.assetId);
-    const ts = Date.now();
-
-    // Step 1: Settle old position
-    const settledBalance =
-      state.wallet.availableBalanceCents + target.expectedPayoutCents;
-    const settleWallet: UserWallet = {
-      ...state.wallet,
-      availableBalanceCents: settledBalance,
-      totalProfitSettledCents:
-        state.wallet.totalProfitSettledCents + target.expectedProfitCents,
-      updatedAtMs: ts,
-    };
-    const payoutTx: LedgerTransaction = {
-      id: makeSafeId('tx-pay'),
-      ownerId: settleWallet.uid,
-      type: 'payout',
-      amountCents: target.expectedPayoutCents,
-      balanceAfterCents: settledBalance,
-      referenceTitle: `${target.assetTitle} — Settled for Reinvestment`,
-      investmentId: target.id,
-      method: 'Maturity Settlement',
-      createdAtMs: ts,
-    };
-
-    // Step 2: Open new position with same asset & unit count
-    const unitPriceCents = catalogMatch?.unitPriceCents ?? target.unitPriceCents;
-    const rateBps = catalogMatch?.returnRateBps ?? target.returnRateBps;
-    const termDays = catalogMatch?.termDays ?? target.termDays;
-    const expressSeconds = catalogMatch?.expressSeconds ?? 35;
-    const projection = calculateProjectedReturn(
-      unitPriceCents,
-      target.units,
-      rateBps,
-      termDays
-    );
-    const durationMs =
-      target.cycleMode === 'express_demo'
-        ? expressSeconds * 1000
-        : termDays * 24 * 3600 * 1000;
-
-    const newPosId = makeSafeId('inv');
-    const newPos: InvestmentPosition = {
-      id: newPosId,
-      ownerId: settleWallet.uid,
-      assetId: target.assetId,
-      assetTitle: target.assetTitle,
-      category: target.category,
-      units: target.units,
-      unitPriceCents,
-      principalCents: projection.principalCents,
-      returnRateBps: rateBps,
-      expectedProfitCents: projection.expectedProfitCents,
-      expectedPayoutCents: projection.expectedPayoutCents,
-      termDays,
-      durationMs,
-      cycleMode: target.cycleMode,
-      startedAtMs: ts + 1,
-      maturesAtMs: ts + 1 + durationMs,
-      status: 'active',
-      settledAtMs: 0,
-    };
-
-    const finalBalance = settledBalance - projection.principalCents;
-    const finalWallet: UserWallet = {
-      ...settleWallet,
-      availableBalanceCents: finalBalance,
-      updatedAtMs: ts + 1,
-    };
-    const investTx: LedgerTransaction = {
-      id: makeSafeId('tx-inv'),
-      ownerId: finalWallet.uid,
-      type: 'investment',
-      amountCents: projection.principalCents,
-      balanceAfterCents: finalBalance,
-      referenceTitle: `${target.assetTitle} — Reinvested (${target.units} unit${target.units === 1 ? '' : 's'})`,
-      investmentId: newPosId,
-      method: 'Reinvested Proceeds',
-      createdAtMs: ts + 1,
-    };
-
-    setState((prev) => ({
-      ...prev,
-      wallet: finalWallet,
-      investments: [
-        newPos,
-        ...prev.investments.map((p) =>
-          p.id === positionId ? { ...p, status: 'settled' as const, settledAtMs: ts } : p
-        ),
-      ],
-      transactions: [investTx, payoutTx, ...prev.transactions],
-    }));
-
-    if (user) {
-      await commitSettlement(user.uid, settleWallet, target.id, ts, payoutTx);
-      await commitPurchase(user.uid, finalWallet, newPos, investTx);
-    }
-    showToast(
-      `Reinvested ${target.assetTitle}. Profit of +${formatCurrency(target.expectedProfitCents, true, currency, rates)} credited to cash.`
-    );
+    void positionId;
+    showToast('Reinvestment is disabled until server-side settlement and ledger services are deployed.', 'error');
   };
 
   const handleAdvanceSimulation = async () => {
-    const ts = Date.now();
-    const updates: Array<{ id: string; maturesAtMs: number }> = [];
-    const nextInvestments = state.investments.map((pos) => {
-      if (pos.status === 'active' && pos.maturesAtMs > ts) {
-        const settledTime = Math.max(pos.startedAtMs + 1000, ts - 1000);
-        updates.push({ id: pos.id, maturesAtMs: settledTime });
-        return { ...pos, maturesAtMs: settledTime };
-      }
-      return pos;
-    });
-    if (updates.length === 0) return;
-
-    setState((prev) => ({ ...prev, investments: nextInvestments }));
-    setNowMs(ts);
-    if (user) {
-      await commitAcceleratePositions(user.uid, updates);
-    }
-    showToast(
-      `${updates.length} active position${updates.length === 1 ? '' : 's'} advanced to maturity.`
-    );
+    showToast('Manual maturity simulation is not available in Imvest.', 'error');
   };
 
   const handleToggleWatchlist = async (assetId: string) => {
@@ -829,11 +459,11 @@ function AppShell() {
     const fresh = resetLocalState();
     setState(fresh);
     setAccountOpen(false);
-    showToast('Sample portfolio reset to starting balances.');
+    showToast('Local workspace reset. Available balance is zero until a verified deposit is settled.');
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F6F7]">
+    <div className="imvest-shell min-h-screen flex flex-col">
       <HeaderBar
         activeView={activeView}
         onNavigate={handleNavigate}
@@ -853,7 +483,7 @@ function AppShell() {
           className={`fixed top-16 md:top-20 right-4 left-4 sm:left-auto sm:right-5 z-40 sm:max-w-sm px-4 py-3 rounded-lg border text-sm font-medium shadow-lg flex items-center justify-between gap-3 ${
             toast.tone === 'error'
               ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
-              : 'bg-[#111317] border-[#111317] text-white'
+              : 'bg-[#4B1B0D] border-[#4B1B0D] text-white'
           }`}
         >
           <span>{toast.text}</span>
@@ -868,7 +498,7 @@ function AppShell() {
         </div>
       )}
 
-      <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+      <main className="imvest-mobile-content flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-9">
         {cloudLoading ? (
           <div className="space-y-6 animate-pulse">
             <div className="h-48 bg-[#E4E4E7] rounded-xl" />
@@ -895,7 +525,6 @@ function AppShell() {
             nowMs={nowMs}
             onNavigate={handleNavigate}
             onSelectAsset={setSelectedAsset}
-            onClaimPosition={handleClaimPosition}
             onOpenDeposit={handleOpenDeposit}
           />
         ) : activeView === 'marketplace' ? (
@@ -964,7 +593,6 @@ function AppShell() {
             initialTab={walletTab}
             onDepositCheckout={handleDepositCheckout}
             onWithdrawPayout={handleWithdrawPayout}
-            onAddBankAccount={handleAddBankAccount}
             onRemoveBankAccount={handleRemoveBankAccount}
             onSetDefaultBank={handleSetDefaultBank}
           />
@@ -994,7 +622,6 @@ function AppShell() {
         mountEpochMs={mountEpochRef.current}
         onClose={() => setSelectedAsset(null)}
         onToggleWatchlist={handleToggleWatchlist}
-        onConfirmPurchase={handleConfirmPurchase}
         onOpenDeposit={handleOpenDeposit}
       />
 

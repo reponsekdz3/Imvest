@@ -1,4 +1,10 @@
-import { Briefcase, LayoutGrid, SlidersHorizontal, Store, Wallet } from 'lucide-react';
+import {
+  Activity,
+  BriefcaseBusiness,
+  LayoutDashboard,
+  Store,
+  Wallet,
+} from 'lucide-react';
 import type { AppView } from '../types';
 
 interface MobileBottomNavProps {
@@ -7,63 +13,52 @@ interface MobileBottomNavProps {
   maturedCount: number;
 }
 
+const ITEMS: Array<{ id: AppView; label: string; icon: typeof LayoutDashboard }> = [
+  { id: 'overview', label: 'Home', icon: LayoutDashboard },
+  { id: 'marketplace', label: 'Explore', icon: Store },
+  { id: 'portfolio', label: 'Portfolio', icon: BriefcaseBusiness },
+  { id: 'manage', label: 'Insights', icon: Activity },
+  { id: 'wallet', label: 'Wallet', icon: Wallet },
+];
+
 export function MobileBottomNav({
   activeView,
   onNavigate,
   maturedCount,
 }: MobileBottomNavProps) {
-  const items: Array<{
-    id: AppView;
-    label: string;
-    icon: typeof LayoutGrid;
-  }> = [
-    { id: 'overview', label: 'Overview', icon: LayoutGrid },
-    { id: 'marketplace', label: 'Market', icon: Store },
-    { id: 'portfolio', label: 'Portfolio', icon: Briefcase },
-    { id: 'manage', label: 'Manage', icon: SlidersHorizontal },
-    { id: 'wallet', label: 'Wallet', icon: Wallet },
-  ];
-
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E4E4E7] px-1.5 h-16 pb-[env(safe-area-inset-bottom)] flex items-center justify-around"
+      className="lg:hidden fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(.55rem,env(safe-area-inset-bottom))] pointer-events-none"
     >
-      {items.map((item) => {
-        const Icon = item.icon;
-        const isActive = activeView === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onNavigate(item.id)}
-            aria-current={isActive ? 'page' : undefined}
-            className={`relative flex-1 h-full flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer min-w-[44px] ${
-              isActive
-                ? 'text-[#C2410C]'
-                : 'text-[#71717A] hover:text-[#111317]'
-            }`}
-          >
-            {isActive && (
-              <span
-                aria-hidden="true"
-                className="absolute top-0 inset-x-3 h-[2px] bg-[#C2410C] rounded-b"
-              />
-            )}
-            <span className="relative">
-              <Icon className="w-5 h-5" strokeWidth={isActive ? 2.2 : 1.8} />
-              {item.id === 'portfolio' && maturedCount > 0 && (
-                <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#C2410C] text-white text-[10px] font-mono font-semibold flex items-center justify-center leading-none">
-                  {maturedCount}
-                </span>
-              )}
-            </span>
-            <span className="text-[11px] font-medium leading-none whitespace-nowrap">
-              {item.label}
-            </span>
-          </button>
-        );
-      })}
+      <div className="pointer-events-auto mx-auto flex h-[66px] max-w-[520px] items-center justify-around rounded-[20px] border border-[#E9E1DC] bg-white/95 px-1 shadow-[0_12px_34px_rgba(57,30,18,.13)] backdrop-blur-xl">
+        {ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = activeView === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onNavigate(item.id)}
+              aria-current={active ? 'page' : undefined}
+              className={`relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[15px] px-1 transition-all duration-200 ${active ? 'text-[#8F2F12]' : 'text-[#8B817B] hover:text-[#4A3328]'}`}
+            >
+              <span className={`relative flex h-8 w-10 items-center justify-center rounded-xl transition-all ${active ? 'bg-[#FFF1E8] shadow-[inset_0_0_0_1px_rgba(143,47,18,.08)]' : ''}`}>
+                <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.35 : 1.8} />
+                {item.id === 'portfolio' && maturedCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-2 border-white bg-[#8F2F12] px-1 font-mono text-[9px] font-bold leading-none text-white">
+                    {maturedCount}
+                  </span>
+                )}
+              </span>
+              <span className={`max-w-full truncate text-[10px] leading-none ${active ? 'font-extrabold' : 'font-semibold'}`}>
+                {item.label}
+              </span>
+              {active && <span className="absolute bottom-1 h-[3px] w-4 rounded-full bg-[#8F2F12]" />}
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
 }

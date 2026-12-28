@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Clock, RotateCcw } from 'lucide-react';
 import { CATEGORY_LABELS } from '../data/catalog';
 import type { AppView, CurrencyCode, InvestmentPosition } from '../types';
 import {
@@ -32,6 +31,11 @@ export function PortfolioView({
   onAdvanceSimulation,
   onNavigate,
 }: PortfolioViewProps) {
+  // Financial actions are intentionally disabled until a server-owned
+  // contract and settlement ledger are deployed.
+  void onClaimPosition;
+  void onReinvestPosition;
+  void onAdvanceSimulation;
   const [filter, setFilter] = useState<StatusFilter>('all');
 
   const enriched = useMemo(() => {
@@ -98,7 +102,7 @@ export function PortfolioView({
 
   const tabs: Array<{ id: StatusFilter; label: string; count: number }> = [
     { id: 'all', label: 'All', count: metrics.all },
-    { id: 'matured', label: 'Ready to Claim', count: metrics.matured },
+    { id: 'matured', label: 'Matured', count: metrics.matured },
     { id: 'active', label: 'Active', count: metrics.active },
     { id: 'settled', label: 'Settled', count: metrics.settled },
   ];
@@ -111,20 +115,14 @@ export function PortfolioView({
             Investment Portfolio
           </h1>
           <p className="text-sm text-[#52525B] mt-1.5">
-            Track live maturity countdowns, accrued profit, claim payouts, or reinvest matured principal.
+            Your verified positions and realized settlements will appear here once regulated offerings and the server-side ledger are launched.
           </p>
         </div>
 
-        {metrics.active > 0 && (
-          <button
-            type="button"
-            onClick={onAdvanceSimulation}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium text-[#111317] bg-white hover:bg-[#F1F4F8] border border-[#D4D4D8] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[40px]"
-          >
-            <Clock className="w-4 h-4 text-[#52525B]" aria-hidden="true" />
-            Mature Active Positions (Demo)
-          </button>
-        )}
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#F0D9CD] bg-[#FFF7F2] px-3 py-2 text-[11px] font-bold text-[#8F2F12]">
+          <span className="h-2 w-2 rounded-full bg-[#C07A52]" />
+          Read-only preview
+        </span>
       </div>
 
       {/* 4-Column Portfolio KPI Strip */}
@@ -178,12 +176,12 @@ export function PortfolioView({
 
       {/* Position List */}
       {visible.length === 0 ? (
-        <div className="bg-white border border-[#E4E4E7] rounded-xl p-12 text-center">
+        <div className="bg-white border border-[#E4E4E7] rounded-xl p-8 sm:p-12 text-center">
           <h2 className="text-base font-semibold text-[#111317] mb-1">
             No positions in this view
           </h2>
           <p className="text-sm text-[#52525B] mb-5">
-            Explore the marketplace to purchase your next electronics, drilling, luxury car, or energy unit.
+            This account has no verified investments yet. Catalogue previews cannot be purchased, and no demo balance or simulated profit is shown.
           </p>
           <button
             type="button"
@@ -201,7 +199,7 @@ export function PortfolioView({
             const stateLabel = isSettled
               ? 'Settled'
               : isMatured
-              ? 'Matured — Ready to Claim'
+              ? 'Matured — Awaiting verification'
               : 'Maturing';
 
             return (
@@ -214,9 +212,7 @@ export function PortfolioView({
                     <p className="text-xs text-[#52525B] mb-1">
                       {CATEGORY_LABELS[pos.category]} · {pos.units} unit
                       {pos.units === 1 ? '' : 's'} ·{' '}
-                      {pos.cycleMode === 'express_demo'
-                        ? 'Express demo cycle'
-                        : `${pos.termDays}-day standard cycle`}
+                      `${pos.termDays}-day contract term`
                     </p>
                     <h2 className="text-lg font-semibold text-[#111317]">
                       {pos.assetTitle}
@@ -237,23 +233,9 @@ export function PortfolioView({
                     </span>
 
                     {isMatured && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => onReinvestPosition(pos.id)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#111317] bg-white hover:bg-[#F1F4F8] border border-[#D4D4D8] rounded-lg transition-colors cursor-pointer whitespace-nowrap min-h-[38px]"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                          Reinvest
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onClaimPosition(pos.id)}
-                          className="px-4 py-2 text-xs font-medium text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-lg transition-colors cursor-pointer whitespace-nowrap min-h-[38px]"
-                        >
-                          Claim · {formatCurrency(pos.expectedPayoutCents, true, currency, rates)}
-                        </button>
-                      </>
+                      <span className="rounded-lg border border-[#E9E1DC] bg-[#FCFAF8] px-3 py-2 text-[11px] font-semibold text-[#806A5E]">
+                        Awaiting verified settlement
+                      </span>
                     )}
                   </div>
                 </div>

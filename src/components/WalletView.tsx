@@ -9,7 +9,6 @@ import {
   Download,
   Landmark,
   Lock,
-  Plus,
   Search,
   ShieldCheck,
   Trash2,
@@ -26,7 +25,6 @@ import type {
 import {
   buildTransactionsCsv,
   formatCurrency,
-  validateBankAccountInput,
   validateDepositInput,
   validateWithdrawalInput,
 } from '../utils/investmentMath';
@@ -44,7 +42,6 @@ interface WalletViewProps {
   initialTab?: 'deposit' | 'withdraw';
   onDepositCheckout: (amountCents: number, method: string) => Promise<void>;
   onWithdrawPayout: (amountCents: number, bankAccount: BankAccount) => Promise<void>;
-  onAddBankAccount: (account: Omit<BankAccount, 'id' | 'isDefault' | 'addedAtMs'>) => void;
   onRemoveBankAccount: (id: string) => void;
   onSetDefaultBank: (id: string) => void;
 }
@@ -64,7 +61,6 @@ export function WalletView({
   initialTab = 'deposit',
   onDepositCheckout,
   onWithdrawPayout,
-  onAddBankAccount,
   onRemoveBankAccount,
   onSetDefaultBank,
 }: WalletViewProps) {
@@ -82,13 +78,6 @@ export function WalletView({
   const [withdrawAmount, setWithdrawAmount] = useState('');
   const [withdrawError, setWithdrawError] = useState<string | null>(null);
   const [withdrawBusy, setWithdrawBusy] = useState(false);
-
-  const [showAddBank, setShowAddBank] = useState(false);
-  const [bankName, setBankName] = useState('');
-  const [accountHolder, setAccountHolder] = useState('');
-  const [accountType, setAccountType] = useState<'checking' | 'savings'>('checking');
-  const [last4, setLast4] = useState('');
-  const [bankFormError, setBankFormError] = useState<string | null>(null);
 
   const [txFilter, setTxFilter] = useState<'all' | TransactionType>('all');
   const [txSearch, setTxSearch] = useState('');
@@ -128,6 +117,10 @@ export function WalletView({
 
   const handleDepositSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!paymentStatus.supportsHostedCheckout || paymentStatus.mode !== 'live') {
+      setDepositError('Deposits are not enabled yet. Secure provider onboarding, authenticated payment intents, and verified webhooks are still required.');
+      return;
+    }
     const result = validateDepositInput(depositAmount);
     if (!result.valid || !result.amountCents) {
       setDepositError(result.error ?? 'Enter a valid deposit amount.');
@@ -149,6 +142,10 @@ export function WalletView({
 
   const handleWithdrawSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (paymentStatus.mode !== 'live') {
+      setWithdrawError('Withdrawals are not enabled yet. Beneficiary verification and real transfer reconciliation are required.');
+      return;
+    }
     const result = validateWithdrawalInput(
       withdrawAmount,
       wallet.availableBalanceCents
@@ -175,39 +172,18 @@ export function WalletView({
     }
   };
 
-  const handleAddBankSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const result = validateBankAccountInput(bankName, accountHolder, last4);
-    if (!result.valid || !result.last4) {
-      setBankFormError(result.error ?? 'Check bank account details.');
-      return;
-    }
-    setBankFormError(null);
-    onAddBankAccount({
-      bankName: bankName.trim(),
-      accountHolder: accountHolder.trim(),
-      accountType,
-      last4: result.last4,
-    });
-    setBankName('');
-    setAccountHolder('');
-    setAccountType('checking');
-    setLast4('');
-    setShowAddBank(false);
-  };
-
   const handleExportCsv = () => {
     const csv = buildTransactionsCsv(filteredTx);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `meridian-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `imvest-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
 
-  const isLiveGateway = paymentStatus.mode === 'live';
+  const isLiveGateway = paymentStatus.mode === 'live' && paymentStatus.supportsHostedCheckout;
 
   return (
     <div className="space-y-8">
@@ -217,14 +193,14 @@ export function WalletView({
             Wallet, Gateway &amp; Bank Payouts
           </h1>
           <p className="text-sm text-[#52525B] mt-1.5">
-            Fund your balance via hosted checkout, route matured profits to connected banks, and audit every transaction.
+            Review account activity and payout records. Funding and withdrawals remain locked until regulated payment rails are verified.
           </p>
         </div>
 
         <div className="flex items-center gap-2 text-xs text-[#27272A] bg-white border border-[#E4E4E7] rounded-lg px-3.5 py-2 self-start sm:self-auto shrink-0">
           <Lock className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
           <span className="font-medium">
-            {isLiveGateway ? 'Stripe Checkout (Live)' : 'Meridian Sandbox Gateway · Test Mode'}
+            {isLiveGateway ? 'Verified payment provider active' : 'Payment services not yet enabled'}
           </span>
         </div>
       </div>
@@ -252,7 +228,7 @@ export function WalletView({
             {formatCurrency(wallet.totalDepositedCents, true, currency, rates)}
           </p>
           <p className="text-[11px] text-[#71717A] mt-1">
-            $0.00 gateway fee in sandbox
+            Fees will be shown before a provider-authorized transaction
           </p>
         </div>
         <div className="p-5 sm:p-6 border-b sm:border-b-0 sm:border-r border-[#E4E4E7]">
@@ -395,6 +371,16 @@ export function WalletView({
                     );
                   })}
                 </div>
+                {paymentStatus.depositMethods.length === 0 && (
+                  <div className="rounded-xl border border-[#F0D9CD] bg-[#FFF7F2] p-4">
+                    <p className="flex items-center gap-2 text-sm font-bold text-[#74250E]">
+                      <Lock className="h-4 w-4" /> Deposits are temporarily unavailable
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#805E4D]">
+                      Imvest has not connected an approved payment account or verified settlement webhook. No card, mobile-money, or bank transfer is being accepted here.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="rounded-lg bg-[#F6F6F7] border border-[#F4F4F5] p-3.5 text-xs text-[#3F3F46] space-y-1.5">
@@ -411,8 +397,8 @@ export function WalletView({
                 </div>
                 <p className="pt-1.5 border-t border-[#E4E4E7] leading-relaxed text-[#52525B]">
                   {isLiveGateway
-                    ? 'You will be redirected to Stripe’s encrypted hosted checkout page to authorize funds.'
-                    : 'Sandbox mode is active because no live STRIPE_SECRET_KEY is configured on the server. Deposits immediately credit your simulated balance.'}
+                    ? 'You will be redirected to the provider’s hosted, encrypted checkout. Wallet credit will occur only after server verification.'
+                    : 'No funds are accepted in this environment. A return URL or browser action can never credit your wallet.'}
                 </p>
               </div>
 
@@ -428,7 +414,7 @@ export function WalletView({
               <div className="mt-auto pt-1">
                 <button
                   type="submit"
-                  disabled={depositBusy}
+                  disabled={depositBusy || !isLiveGateway}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-medium text-white bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 rounded-lg transition-colors cursor-pointer min-h-[44px]"
                 >
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
@@ -436,7 +422,7 @@ export function WalletView({
                     ? 'Initializing Checkout...'
                     : isLiveGateway
                     ? 'Proceed to Secure Checkout'
-                    : 'Complete Sandbox Deposit'}
+                    : 'Deposits unavailable'}
                 </button>
               </div>
             </form>
@@ -488,15 +474,8 @@ export function WalletView({
                   Connected bank destination
                 </label>
                 {bankAccounts.length === 0 ? (
-                  <div className="p-4 rounded-lg border border-dashed border-[#CBD5E1] text-xs text-[#52525B] flex items-center justify-between gap-3">
-                    <span>No bank account linked yet.</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddBank(true)}
-                      className="text-[#C2410C] font-medium hover:underline cursor-pointer whitespace-nowrap"
-                    >
-                      + Link bank
-                    </button>
+                  <div className="p-4 rounded-lg border border-dashed border-[#E9D8CE] bg-[#FFFAF7] text-xs leading-relaxed text-[#806A5E]">
+                    No verified payout destination is connected. Linkage is unavailable until an approved payment provider verifies the beneficiary.
                   </div>
                 ) : (
                   <div className="relative">
@@ -524,7 +503,7 @@ export function WalletView({
               <div className="rounded-lg bg-[#F6F6F7] border border-[#F4F4F5] p-3.5 text-xs text-[#52525B] space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span>Settlement rail</span>
-                  <span className="font-medium text-[#111317]">{paymentStatus.payoutRail}</span>
+                  <span className="font-medium text-[#8F2F12] text-right">{paymentStatus.payoutRail}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span>Estimated arrival</span>
@@ -548,10 +527,10 @@ export function WalletView({
               <div className="mt-auto pt-1">
                 <button
                   type="submit"
-                  disabled={withdrawBusy || !activeBank}
+                  disabled={withdrawBusy || !activeBank || !isLiveGateway}
                   className="w-full sm:w-auto px-6 py-2.5 text-sm font-medium text-white bg-[#111317] hover:bg-[#C2410C] disabled:opacity-50 rounded-lg transition-colors cursor-pointer min-h-[44px]"
                 >
-                  {withdrawBusy ? 'Submitting Payout...' : 'Request Bank Payout'}
+                  {withdrawBusy ? 'Submitting Payout...' : isLiveGateway ? 'Request Bank Payout' : 'Payouts unavailable'}
                 </button>
               </div>
             </form>
@@ -562,99 +541,20 @@ export function WalletView({
         <aside className="lg:col-span-5 bg-white border border-[#E4E4E7] rounded-xl p-5 sm:p-6 flex flex-col gap-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-[#111317]">
-                Connected Bank Accounts
-              </h2>
-              <p className="text-xs text-[#52525B] mt-1">
-                Masked destinations only for profit payouts
+              <h2 className="text-base font-semibold text-[#111317]">Payout destinations</h2>
+              <p className="mt-1 text-xs text-[#52525B]">
+                A bank destination will appear only after the payment provider verifies ownership and returns a beneficiary reference.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setShowAddBank((v) => !v);
-                setBankFormError(null);
-              }}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#C2410C] border border-[#D4D4D8] hover:bg-[#F6F6F7] rounded-lg transition-colors cursor-pointer shrink-0 min-h-[34px]"
-            >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              {showAddBank ? 'Cancel' : 'Add Bank'}
-            </button>
+            <span className="shrink-0 rounded-lg border border-[#F0D9CD] bg-[#FFF7F2] px-3 py-2 text-[10px] font-bold text-[#8F2F12]">
+              Verification pending
+            </span>
           </div>
-
-          {showAddBank && (
-            <form
-              onSubmit={handleAddBankSubmit}
-              className="p-4 rounded-lg bg-[#F6F6F7] border border-[#E4E4E7] space-y-3"
-            >
-              <p className="text-[11px] font-medium text-[#27272A]">
-                Link masked destination metadata. Never enter full account or routing numbers.
-              </p>
-              <input
-                type="text"
-                value={bankName}
-                onChange={(e) => setBankName(e.target.value)}
-                placeholder="Bank name (e.g. Chase, Barclays)"
-                maxLength={60}
-                className="w-full px-3 py-2 bg-white border border-[#D4D4D8] rounded-lg text-xs focus:border-[#C2410C] focus:outline-none min-h-[38px]"
-              />
-              <input
-                type="text"
-                value={accountHolder}
-                onChange={(e) => setAccountHolder(e.target.value)}
-                placeholder="Account holder name"
-                maxLength={60}
-                className="w-full px-3 py-2 bg-white border border-[#D4D4D8] rounded-lg text-xs focus:border-[#C2410C] focus:outline-none min-h-[38px]"
-              />
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="relative">
-                  <select
-                    value={accountType}
-                    onChange={(e) =>
-                      setAccountType(e.target.value as 'checking' | 'savings')
-                    }
-                    aria-label="Account type"
-                    className="w-full appearance-none pl-3 pr-8 py-2 bg-white border border-[#D4D4D8] rounded-lg text-xs focus:border-[#C2410C] focus:outline-none min-h-[38px] cursor-pointer"
-                  >
-                    <option value="checking">Checking</option>
-                    <option value="savings">Savings</option>
-                  </select>
-                  <ChevronDown
-                    className="w-3.5 h-3.5 text-[#71717A] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                </div>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={last4}
-                  onChange={(e) => setLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                  placeholder="Last 4 digits"
-                  aria-label="Last 4 digits only"
-                  className="w-full px-3 py-2 bg-white border border-[#D4D4D8] rounded-lg font-mono text-xs tabular-nums focus:border-[#C2410C] focus:outline-none min-h-[38px]"
-                />
-              </div>
-
-              {bankFormError && (
-                <p role="alert" className="text-xs text-[#B91C1C]">
-                  {bankFormError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                className="w-full py-2 text-xs font-medium text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-lg transition-colors cursor-pointer min-h-[38px]"
-              >
-                Save Masked Account
-              </button>
-            </form>
-          )}
 
           <div className="space-y-2.5 flex-1">
             {bankAccounts.length === 0 ? (
               <p className="text-xs text-[#52525B] py-4 text-center border border-dashed border-[#E4E4E7] rounded-lg">
-                Add a masked bank account to receive profit payouts.
+                No beneficiary is connected. Imvest does not accept manual bank labels as proof of account ownership.
               </p>
             ) : (
               bankAccounts.map((bank) => (
@@ -706,13 +606,13 @@ export function WalletView({
             )}
           </div>
 
-          <div className="rounded-lg bg-[#F6F6F7] border border-[#F4F4F5] p-3.5 text-xs text-[#52525B] space-y-1.5">
-            <p className="font-medium text-[#111317] flex items-center gap-1.5">
+          <div className="rounded-lg bg-[#FFF7F2] border border-[#F0D9CD] p-3.5 text-xs text-[#805E4D] space-y-1.5">
+            <p className="font-medium text-[#74250E] flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
               Payout Destination Security
             </p>
             <p className="leading-relaxed">
-              Only institution name, holder label, account type, and the last 4 digits are stored here. Never submit full routing or account numbers.
+              Stored labels are not bank verification. When enabled, the payment provider must verify the beneficiary before any profit payout is requested.
             </p>
           </div>
 

@@ -58,13 +58,7 @@ export async function fetchMarketPulse(refresh = false): Promise<MarketPulseResp
       latencyMs: 0,
       fxProvider: 'reference-rates',
       macroProvider: 'reference-indices',
-      categoryMomentum: [
-        { category: 'electronics', demandIndex: 94.2, trendPct: 6.1, avgUtilizationPct: 95 },
-        { category: 'drilling', demandIndex: 91.8, trendPct: 4.4, avgUtilizationPct: 94 },
-        { category: 'vehicles', demandIndex: 88.5, trendPct: 3.1, avgUtilizationPct: 90 },
-        { category: 'energy', demandIndex: 92.6, trendPct: 3.8, avgUtilizationPct: 96 },
-        { category: 'industrial', demandIndex: 89.4, trendPct: 2.9, avgUtilizationPct: 92 },
-      ],
+      categoryMomentum: [],
     };
   }
 }
@@ -82,7 +76,7 @@ export async function fetchSystemHealth(): Promise<SystemHealthResponse> {
       services: {
         fxFeed: 'unavailable',
         macroFeed: 'unavailable',
-        paymentGateway: 'sandbox',
+        paymentGateway: 'disabled',
       },
     };
   }
@@ -95,25 +89,21 @@ export async function fetchPaymentStatus(): Promise<PaymentGatewayStatus> {
     return (await res.json()) as PaymentGatewayStatus;
   } catch {
     return {
-      mode: 'sandbox',
-      provider: 'Meridian Sandbox Gateway',
-      supportsHostedCheckout: true,
+      mode: 'disabled',
+      provider: 'Payments unavailable — secure settlement integration required',
+      supportsHostedCheckout: false,
       supportedCurrencies: ['USD', 'EUR', 'GBP', 'CHF', 'CAD', 'JPY', 'AUD'],
-      depositMethods: [
-        { id: 'card_hosted', label: 'Card via Hosted Checkout', feeBps: 0, eta: 'Instant' },
-        { id: 'ach_bank', label: 'ACH Bank Transfer', feeBps: 0, eta: '1–2 business days (instant in sandbox)' },
-        { id: 'wire_desk', label: 'Treasury Wire Transfer', feeBps: 0, eta: 'Same day (instant in sandbox)' },
-      ],
-      payoutRail: 'ACH / SEPA Connected Bank Account',
+      depositMethods: [],
+      payoutRail: 'Unavailable until approved payout-provider onboarding is complete',
     };
   }
 }
 
 export interface CheckoutSessionResult {
-  mode: 'live' | 'sandbox';
+  mode: 'live' | 'disabled';
   sessionId: string;
   checkoutUrl?: string;
-  status: 'requires_redirect' | 'confirmed';
+  status: 'requires_redirect';
   amountCents: number;
   currency: CurrencyCode;
   convertedDisplayAmount: number;
@@ -141,7 +131,7 @@ export async function createDepositCheckout(params: {
 }
 
 export interface PayoutApiResult {
-  mode: 'live_pending_connect' | 'sandbox';
+  mode: 'live' | 'disabled';
   transferId: string;
   status: 'processing';
   amountCents: number;

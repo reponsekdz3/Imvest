@@ -189,7 +189,7 @@ export function ManagementView({
             Management &amp; Intelligence Console
           </h1>
           <p className="text-sm text-[#52525B] mt-1.5">
-            Live market API telemetry, compounding ROI simulator, portfolio rebalancing rules, and automated price alerts.
+            External market-feed monitoring, hypothetical return modeling, and local portfolio preferences. Operator performance and automated financial actions are not connected.
           </p>
         </div>
 
@@ -230,10 +230,10 @@ export function ManagementView({
         <div className="p-5 border-b sm:border-b-0 sm:border-r border-[#E4E4E7]">
           <p className="text-xs font-medium text-[#52525B] mb-1">Payment Gateway</p>
           <p className="font-mono text-base font-semibold text-[#111317]">
-            {paymentStatus.mode === 'live' ? 'Stripe Live' : 'Sandbox Test Mode'}
+            {paymentStatus.mode === 'live' ? 'Provider connected' : 'Disabled — onboarding required'}
           </p>
           <p className="text-[11px] text-[#71717A] mt-1">
-            {paymentStatus.supportedCurrencies.length} currencies enabled
+            {paymentStatus.supportedCurrencies.length} display currencies · payments disabled
           </p>
         </div>
         <div className="p-5">
@@ -257,7 +257,7 @@ export function ManagementView({
                 Compounding Profit Simulator
               </h2>
               <p className="text-xs text-[#52525B] mt-0.5">
-                Compare linear payouts against auto-compounded contract reinvestment ({currency})
+                Hypothetical scenarios based on the inputs below; not an asset forecast or investor return promise ({currency})
               </p>
             </div>
           </div>
@@ -323,13 +323,13 @@ export function ManagementView({
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-[#52525B]">Compounded Value</p>
+              <p className="text-[11px] text-[#52525B]">Hypothetical Value</p>
               <p className="font-mono text-sm font-semibold text-[#C2410C] tabular-nums mt-0.5">
                 {formatCurrency((simFinal?.compoundedDollars ?? 0) * 100, false, currency, rates)}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-[#52525B]">Reinvest Advantage</p>
+              <p className="text-[11px] text-[#52525B]">Scenario Difference</p>
               <p className="font-mono text-sm font-semibold text-[#111317] tabular-nums mt-0.5">
                 +{formatCurrency(compoundBonusDollars * 100, false, currency, rates)}
               </p>
@@ -378,7 +378,7 @@ export function ManagementView({
                 <Area
                   type="monotone"
                   dataKey="linearDollars"
-                  stroke="#27272A"
+                  stroke="#74250E"
                   strokeWidth={1.6}
                   strokeDasharray="4 4"
                   fill="none"
@@ -396,10 +396,15 @@ export function ManagementView({
               Sector Demand &amp; Utilization
             </h2>
             <p className="text-xs text-[#52525B] mt-0.5">
-              Live category telemetry fetched from backend market pulse API
+              Awaiting verified operator integrations and utilization reports
             </p>
           </div>
 
+          {pulse.categoryMomentum.length === 0 ? (
+            <div className="flex min-h-[220px] items-center justify-center rounded-xl border border-dashed border-[#E9D8CE] bg-[#FFFAF7] px-5 text-center text-xs leading-relaxed text-[#806A5E]">
+              No verified asset-operator demand or utilization feed is connected. Sector performance is intentionally not estimated from sample catalogue entries.
+            </div>
+          ) : (
           <div className="h-[220px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={momentumData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
@@ -418,10 +423,11 @@ export function ManagementView({
                 />
                 <Tooltip />
                 <Bar dataKey="utilization" name="Utilization %" fill="#C2410C" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                <Bar dataKey="demand" name="Demand Index" fill="#18181B" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="demand" name="Demand Index" fill="#74250E" radius={[4, 4, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           </div>
+          )}
 
           <div className="divide-y divide-[#ECECEE] text-xs mt-auto">
             {pulse.categoryMomentum.map((m) => (
@@ -534,7 +540,7 @@ export function ManagementView({
                 Automation Rules
               </h2>
               <p className="text-xs text-[#52525B] mt-0.5">
-                Configure settlement behavior for maturing positions
+                Local preference controls only — automatic settlement and payout routing are not enabled
               </p>
             </div>
 
@@ -544,7 +550,7 @@ export function ManagementView({
                   Auto-Reinvest Matured Principal
                 </p>
                 <p className="text-xs text-[#52525B]">
-                  Highlight compounding reinvest priority when contracts reach 100%
+                  Saves a display preference only; no investment will be automatically reinvested
                 </p>
               </div>
               <input
@@ -566,7 +572,7 @@ export function ManagementView({
                   Default Bank Payout Routing
                 </p>
                 <p className="text-xs text-[#52525B]">
-                  Pre-select your primary masked bank destination for profit withdrawals
+                  Saves a preference only; no bank beneficiary is connected or paid automatically
                 </p>
               </div>
               <input

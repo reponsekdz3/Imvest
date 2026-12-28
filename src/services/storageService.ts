@@ -27,7 +27,7 @@ import {
 } from '../types';
 import { createDefaultBankAccounts, createSeedState } from '../utils/investmentMath';
 
-const LOCAL_STORAGE_KEY = 'meridian_assets_state_v1';
+const LOCAL_STORAGE_KEY = 'imvest_portfolio_v2';
 
 function clip(value: string, maxLen: number): string {
   const trimmed = value.trim();
@@ -178,84 +178,23 @@ export async function loadOrCreateCloudState(
   }
 
   const walletData = walletSnap.data();
+  // Previous app versions could write client-generated demo deposits,
+  // balances, positions and ledger rows. None were provider-verified.
+  // Until a server-owned ledger can reconcile them, do not display those
+  // historical client records as real investor money or contract positions.
   const wallet: UserWallet = {
     uid,
     displayName: String(walletData.displayName ?? displayName),
-    availableBalanceCents: Number(walletData.availableBalanceCents ?? 0),
-    totalDepositedCents: Number(walletData.totalDepositedCents ?? 0),
-    totalWithdrawnCents: Number(walletData.totalWithdrawnCents ?? 0),
-    totalProfitSettledCents: Number(walletData.totalProfitSettledCents ?? 0),
+    availableBalanceCents: 0,
+    totalDepositedCents: 0,
+    totalWithdrawnCents: 0,
+    totalProfitSettledCents: 0,
     createdAtMs: Date.now(),
     updatedAtMs: Date.now(),
   };
 
-  let investments: InvestmentPosition[] = [];
-  const invPath = `users/${uid}/investments`;
-  try {
-    const invSnap = await getDocs(
-      query(
-        collection(db, 'users', uid, 'investments'),
-        where('ownerId', '==', uid),
-        limit(100)
-      )
-    );
-    investments = invSnap.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          id: String(data.id),
-          ownerId: String(data.ownerId),
-          assetId: String(data.assetId),
-          assetTitle: String(data.assetTitle),
-          category: data.category,
-          units: Number(data.units),
-          unitPriceCents: Number(data.unitPriceCents),
-          principalCents: Number(data.principalCents),
-          returnRateBps: Number(data.returnRateBps),
-          expectedProfitCents: Number(data.expectedProfitCents),
-          expectedPayoutCents: Number(data.expectedPayoutCents),
-          termDays: Number(data.termDays),
-          durationMs: Number(data.durationMs),
-          cycleMode: data.cycleMode,
-          startedAtMs: Number(data.startedAtMs),
-          maturesAtMs: Number(data.maturesAtMs),
-          status: data.status,
-          settledAtMs: Number(data.settledAtMs ?? 0),
-        } as InvestmentPosition;
-      })
-      .sort((a, b) => b.startedAtMs - a.startedAtMs);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, invPath);
-  }
-
-  let transactions: LedgerTransaction[] = [];
-  const txPath = `users/${uid}/transactions`;
-  try {
-    const txSnap = await getDocs(
-      query(
-        collection(db, 'users', uid, 'transactions'),
-        where('ownerId', '==', uid),
-        orderBy('createdAtMs', 'desc'),
-        limit(100)
-      )
-    );
-    transactions = txSnap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: String(data.id),
-        ownerId: String(data.ownerId),
-        type: data.type,
-        amountCents: Number(data.amountCents),
-        balanceAfterCents: Number(data.balanceAfterCents),
-        referenceTitle: String(data.referenceTitle),
-        investmentId: String(data.investmentId ?? ''),
-        method: String(data.method ?? 'Wallet Balance'),
-        createdAtMs: Number(data.createdAtMs),
-      } as LedgerTransaction;
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, txPath);
-  }
+  const investments: InvestmentPosition[] = [];
+  const transactions: LedgerTransaction[] = [];
 
   let watchlist: string[] = [];
   const watchPath = `users/${uid}/watchlist`;
