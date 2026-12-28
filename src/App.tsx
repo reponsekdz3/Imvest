@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { AssetAdminPanel } from './components/AssetAdminPanel';
 import { AccountModal } from './components/AccountModal';
 import { AssetCompareModal } from './components/AssetCompareModal';
 import { AssetDetailDrawer } from './components/AssetDetailDrawer';
@@ -595,7 +594,7 @@ function AppShell() {
           />
         ) : activeView === 'manage' ? (
           <ManagementView
-            assets={CATALOG_ASSETS}
+            assets={marketAssets}
             positions={state.investments}
             transactions={state.transactions}
             currency={currency}
