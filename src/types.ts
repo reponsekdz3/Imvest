@@ -79,7 +79,7 @@ export interface PayoutTransfer {
   destinationLabel: string;
   estimatedArrival: string;
   status: 'processing' | 'settled';
-  mode: 'live_pending_connect' | 'sandbox';
+  mode: 'live' | 'live_pending_connect' | 'sandbox' | 'disabled';
   createdAtMs: number;
 }
 
