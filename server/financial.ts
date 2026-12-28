@@ -110,6 +110,16 @@ class Firestore {
     if (!r.ok) throw new Error('Storage evidence metadata lookup failed.');
     return await r.json() as Obj;
   }
+  async storageSha256(objectPath: string): Promise<string> {
+    const bucket = process.env.FIREBASE_STORAGE_BUCKET?.trim();
+    if (!bucket) throw new Error('FIREBASE_STORAGE_BUCKET is not configured.');
+    const url = 'https://storage.googleapis.com/download/storage/v1/b/' + encodeURIComponent(bucket) + '/o/' + encodeURIComponent(objectPath) + '?alt=media';
+    const r = await fetch(url, { headers: { Authorization: 'Bearer ' + await this.accessToken() }, cache: 'no-store', signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error('Private evidence bytes could not be read for integrity verification.');
+    const bytes = Buffer.from(await r.arrayBuffer());
+    if (bytes.length <= 0 || bytes.length > 20 * 1024 * 1024) throw new Error('Private evidence exceeds the server verification limit.');
+    return createHash('sha256').update(bytes).digest('hex');
+  }
   async recent(c: string, max = 100): Promise<Obj[]> {
     const r = await fetch(this.base() + ':runQuery', {
       method: 'POST', headers: { Authorization: 'Bearer ' + await this.accessToken(), 'Content-Type': 'application/json' },
@@ -142,6 +152,16 @@ function auditWrite(action: string, actorUid: string, resourceType: string, reso
   return db.createWrite('securityAuditEvents', sha(randomUUID()), {
     action, actorUid, resourceType, resourceId, outcome: 'success', metadata, createdAtMs: Date.now(),
   });
+}
+const ASSET_FINGERPRINT_FIELDS = [
+  'id', 'title', 'code', 'category', 'unitPriceCents', 'returnRateBps', 'minReturnBps',
+  'termDays', 'availableUnits', 'totalUnits', 'operatorRegion', 'riskTier', 'summary',
+  'imageUrl', 'imageStoragePath', 'payoutSchedule', 'highlights', 'specs', 'priceHistory',
+];
+function assetFingerprint(asset: Obj): string {
+  const canonical: Obj = {};
+  for (const key of ASSET_FINGERPRINT_FIELDS) canonical[key] = asset[key] ?? null;
+  return sha(JSON.stringify(canonical));
 }
 
 let certCache: { certs: Record<string, string>; expires: number } | null = null;
@@ -525,15 +545,46 @@ export function registerFinancialRoutes(app: Express) {
   });
   app.get('/api/admin/assets/:assetId/verification-case', async (req, res) => {
     const c = await auth(req, true);
-    if (!c) { res.status(403).json({ error: 'Administrator authentication required.' }); return; }
+    if (!c) { res.status(403).json({ error: 'Administrator authentication with MFA is required.' }); return; }
     const id = clean(req.params.assetId, 64);
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) { res.status(400).json({ error: 'Invalid asset ID.' }); return; }
     try {
       const record = await db.get('assetVerificationCases', id);
       if (!record) { res.status(404).json({ error: 'Due-diligence case not found.' }); return; }
+      const asset = await db.get('assets', id);
+      const stale = !asset || assetFingerprint(asset.data) !== record.data.assetFingerprint;
       res.setHeader('Cache-Control', 'no-store');
-      res.json(record.data);
+      res.json({ ...record.data, stale });
     } catch { res.status(503).json({ error: 'Due-diligence case is unavailable.' }); }
+  });
+  app.post('/api/admin/assets/:assetId/publish', async (req, res) => {
+    const c = await auth(req, true);
+    if (!c) { res.status(403).json({ error: 'Administrator authentication with MFA is required.' }); return; }
+    const id = clean(req.params.assetId, 64);
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) { res.status(400).json({ error: 'Invalid asset ID.' }); return; }
+    try {
+      const asset = await db.get('assets', id);
+      const verification = await db.get('assetVerificationCases', id);
+      if (!asset || !verification || verification.data.status !== 'approved' || Number(verification.data.approvalCount) < 2) {
+        res.status(409).json({ error: 'Two independent due-diligence approvals are required before publication.' }); return;
+      }
+      const fingerprint = assetFingerprint(asset.data);
+      if (fingerprint !== verification.data.assetFingerprint) {
+        res.status(409).json({ error: 'Asset terms or evidence changed after review. Submit a new due-diligence case before publishing.' }); return;
+      }
+      if (asset.data.status === 'published') { res.json({ assetId: id, status: 'published', alreadyPublished: true }); return; }
+      if (asset.data.status !== 'draft') { res.status(409).json({ error: 'Only a draft asset can be published.' }); return; }
+      const now = Date.now();
+      await db.commit([
+        db.updateWrite('assets', id, { ...asset.data, status: 'published', publishedAtMs: now, updatedAtMs: now }, asset.updateTime),
+        db.updateWrite('assetVerificationCases', id, { ...verification.data, lastPublicationCheckAtMs: now }, verification.updateTime),
+        auditWrite('asset.published', c.sub, 'asset', id, { assetFingerprint: fingerprint, approvalCount: verification.data.approvalCount }),
+      ]);
+      res.json({ assetId: id, status: 'published', publishedAtMs: now });
+    } catch (e) {
+      console.error(JSON.stringify({ level: 'error', event: 'asset_publish_failed', assetId: id, actorUid: c.sub, reason: e instanceof Error ? e.message : 'unknown' }));
+      res.status(409).json({ error: 'Publication could not be committed. Refresh the asset and verification case.' });
+    }
   });
   app.post('/api/admin/assets/:assetId/verification-case', async (req, res) => {
     const c = await auth(req, true);
@@ -556,14 +607,23 @@ export function registerFinancialRoutes(app: Express) {
         if (!meta || Number(meta.size || 0) <= 0 || Number(meta.size || 0) > 20 * 1024 * 1024
           || !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(String(meta.contentType || ''))
           || clean(custom.sha256, 64).toLowerCase() !== hash) {
-          res.status(400).json({ error: 'Evidence missing, unsupported, oversized, or SHA-256 mismatch.' }); return;
+          res.status(400).json({ error: 'Evidence missing, unsupported, oversized, or SHA-256 metadata mismatch.' }); return;
         }
+        const actualHash = await db.storageSha256(path);
+        if (actualHash !== hash) { res.status(400).json({ error: 'Evidence bytes do not match the submitted SHA-256 digest.' }); return; }
         checked.push({ type, storagePath: path, sha256: hash, size: Number(meta.size), contentType: String(meta.contentType) });
       }
       const old = await db.get('assetVerificationCases', id);
-      if (old && !['rejected', 'withdrawn'].includes(String(old.data.status))) { res.status(409).json({ error: 'An active case already exists.' }); return; }
+      const currentAsset = await db.get('assets', id);
+      if (!currentAsset) { res.status(404).json({ error: 'Asset was removed during verification submission.' }); return; }
+      const currentFingerprint = assetFingerprint(currentAsset.data);
+      if (old && !['rejected', 'withdrawn'].includes(String(old.data.status))
+        && !(old.data.status === 'approved' && old.data.assetFingerprint !== currentFingerprint)) {
+        res.status(409).json({ error: 'An active or current approved case already exists.' }); return;
+      }
       const now = Date.now(); const record = { assetId: id, status: 'submitted', revision: Number(old?.data.revision || 0) + 1,
-        submittedBy: c.sub, evidence: checked, approvals: [], approvalCount: 0, submittedAtMs: now, updatedAtMs: now };
+        submittedBy: c.sub, assetFingerprint: currentFingerprint, evidence: checked, approvals: [], approvalCount: 0,
+        submittedAtMs: now, updatedAtMs: now };
       const caseWrite = old ? db.updateWrite('assetVerificationCases', id, record, old.updateTime) : db.createWrite('assetVerificationCases', id, record);
       await db.commit([caseWrite, auditWrite('asset.diligence.submitted', c.sub, 'asset', id, { evidenceCount: checked.length, revision: record.revision })]);
       res.status(201).json({ assetId: id, status: 'submitted', evidenceCount: checked.length, requiresIndependentApprovals: 2 });
