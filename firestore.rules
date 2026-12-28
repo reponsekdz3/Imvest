@@ -82,7 +82,7 @@ service cloud.firestore {
         && data.expectedPayoutCents is number && data.expectedPayoutCents == data.principalCents + data.expectedProfitCents
         && data.termDays is number && data.termDays >= 1 && data.termDays <= 1825
         && data.durationMs is number && data.durationMs >= 1000
-        && data.cycleMode in ['standard', 'express_demo']
+        && data.cycleMode == 'standard'
         && data.startedAtMs is number && data.startedAtMs > 0
         && data.maturesAtMs is number && data.maturesAtMs >= data.startedAtMs
         && data.status in ['active', 'settled']
