@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
 import { CATEGORY_LABELS } from '../data/catalog';
 import type { AppView, CurrencyCode, InvestmentPosition } from '../types';
 import {
@@ -103,7 +102,7 @@ export function PortfolioView({
 
   const tabs: Array<{ id: StatusFilter; label: string; count: number }> = [
     { id: 'all', label: 'All', count: metrics.all },
-    { id: 'matured', label: 'Ready to Claim', count: metrics.matured },
+    { id: 'matured', label: 'Matured', count: metrics.matured },
     { id: 'active', label: 'Active', count: metrics.active },
     { id: 'settled', label: 'Settled', count: metrics.settled },
   ];
@@ -239,7 +238,8 @@ export function PortfolioView({
                       <span className="rounded-lg border border-[#E9E1DC] bg-[#FCFAF8] px-3 py-2 text-[11px] font-semibold text-[#806A5E]">
                         Awaiting verified settlement
                       </span>
-                    )}                  </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Progress Bar */}
