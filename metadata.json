@@ -1,0 +1,6 @@
+{
+  "name": "Meridian Assets",
+  "description": "A simulated tangible-asset investment platform for electronics, drilling rigs, fleet vehicles, and energy infrastructure with wallet deposits, maturity countdowns, and profit settlement.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

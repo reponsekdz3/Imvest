@@ -1,0 +1,218 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidAssetId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidWallet(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'availableBalanceCents',
+          'totalDepositedCents', 'totalWithdrawnCents',
+          'totalProfitSettledCents', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'availableBalanceCents',
+          'totalDepositedCents', 'totalWithdrawnCents',
+          'totalProfitSettledCents', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.availableBalanceCents is number && data.availableBalanceCents >= 0 && data.availableBalanceCents <= 100000000000
+        && data.totalDepositedCents is number && data.totalDepositedCents >= 0 && data.totalDepositedCents <= 100000000000
+        && data.totalWithdrawnCents is number && data.totalWithdrawnCents >= 0 && data.totalWithdrawnCents <= 100000000000
+        && data.totalProfitSettledCents is number && data.totalProfitSettledCents >= 0 && data.totalProfitSettledCents <= 100000000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvestment(data, userId, investmentId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'assetId', 'assetTitle', 'category',
+          'units', 'unitPriceCents', 'principalCents', 'returnRateBps',
+          'expectedProfitCents', 'expectedPayoutCents', 'termDays',
+          'durationMs', 'cycleMode', 'startedAtMs', 'maturesAtMs',
+          'status', 'settledAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'assetId', 'assetTitle', 'category',
+          'units', 'unitPriceCents', 'principalCents', 'returnRateBps',
+          'expectedProfitCents', 'expectedPayoutCents', 'termDays',
+          'durationMs', 'cycleMode', 'startedAtMs', 'maturesAtMs',
+          'status', 'settledAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == investmentId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.assetId is string && isValidAssetId(data.assetId)
+        && data.assetTitle is string && data.assetTitle.size() >= 1 && data.assetTitle.size() <= 100
+        && data.category in ['electronics', 'drilling', 'vehicles', 'energy', 'industrial']
+        && data.units is number && data.units >= 1 && data.units <= 1000
+        && data.unitPriceCents is number && data.unitPriceCents > 0 && data.unitPriceCents <= 10000000000
+        && data.principalCents is number && data.principalCents == data.units * data.unitPriceCents && data.principalCents <= 100000000000
+        && data.returnRateBps is number && data.returnRateBps > 0 && data.returnRateBps <= 10000
+        && data.expectedProfitCents is number && data.expectedProfitCents > 0 && data.expectedProfitCents <= data.principalCents
+        && data.expectedPayoutCents is number && data.expectedPayoutCents == data.principalCents + data.expectedProfitCents
+        && data.termDays is number && data.termDays >= 1 && data.termDays <= 1825
+        && data.durationMs is number && data.durationMs >= 1000
+        && data.cycleMode in ['standard', 'express_demo']
+        && data.startedAtMs is number && data.startedAtMs > 0
+        && data.maturesAtMs is number && data.maturesAtMs >= data.startedAtMs
+        && data.status in ['active', 'settled']
+        && data.settledAtMs is number && data.settledAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId, transactionId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'type', 'amountCents', 'balanceAfterCents',
+          'referenceTitle', 'investmentId', 'method', 'createdAtMs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'type', 'amountCents', 'balanceAfterCents',
+          'referenceTitle', 'investmentId', 'method', 'createdAtMs', 'createdAt'
+        ])
+        && data.id is string && data.id == transactionId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.type in ['deposit', 'withdrawal', 'investment', 'payout']
+        && data.amountCents is number && data.amountCents > 0 && data.amountCents <= 100000000000
+        && data.balanceAfterCents is number && data.balanceAfterCents >= 0 && data.balanceAfterCents <= 100000000000
+        && data.referenceTitle is string && data.referenceTitle.size() >= 1 && data.referenceTitle.size() <= 120
+        && data.investmentId is string && data.investmentId.size() <= 128
+        && data.method is string && data.method.size() >= 1 && data.method.size() <= 64
+        && data.createdAtMs is number && data.createdAtMs > 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWatchlistItem(data, userId, assetId) {
+      return data.keys().hasAll(['assetId', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['assetId', 'ownerId', 'createdAt'])
+        && data.assetId is string && data.assetId == assetId && isValidAssetId(data.assetId)
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidWallet(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidWallet(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'availableBalanceCents',
+          'totalDepositedCents',
+          'totalWithdrawnCents',
+          'totalProfitSettledCents',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /investments/{investmentId} {
+        allow get: if isValidId(userId) && isValidId(investmentId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(investmentId)
+          && isOwner(userId)
+          && isValidInvestment(incoming(), userId, investmentId)
+          && incoming().status == 'active'
+          && incoming().settledAtMs == 0
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(investmentId)
+          && isOwner(userId)
+          && isValidInvestment(incoming(), userId, investmentId)
+          && existing().status == 'active'
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().assetId == existing().assetId
+          && incoming().principalCents == existing().principalCents
+          && incoming().expectedProfitCents == existing().expectedProfitCents
+          && incoming().expectedPayoutCents == existing().expectedPayoutCents
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().status == 'settled'
+              && incoming().settledAtMs > 0
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'settledAtMs', 'updatedAt']))
+            || (incoming().status == 'active'
+              && incoming().maturesAtMs <= existing().maturesAtMs
+              && incoming().diff(existing()).affectedKeys().hasOnly(['maturesAtMs', 'updatedAt']))
+          );
+        allow delete: if false;
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isValidId(userId) && isValidId(transactionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(transactionId)
+          && isOwner(userId)
+          && isValidTransaction(incoming(), userId, transactionId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update, delete: if false;
+      }
+
+      match /watchlist/{assetId} {
+        allow get: if isValidId(userId) && isValidAssetId(assetId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidAssetId(assetId)
+          && isOwner(userId)
+          && isValidWatchlistItem(incoming(), userId, assetId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidAssetId(assetId)
+          && isOwner(userId);
+      }
+    }
+  }
+}

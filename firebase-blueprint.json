@@ -1,0 +1,249 @@
+{
+  "entities": {
+    "UserWallet": {
+      "title": "UserWallet",
+      "description": "Simulated wallet balance and cumulative investment counters for a user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "availableBalanceCents": {
+          "type": "number"
+        },
+        "totalDepositedCents": {
+          "type": "number"
+        },
+        "totalWithdrawnCents": {
+          "type": "number"
+        },
+        "totalProfitSettledCents": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "availableBalanceCents",
+        "totalDepositedCents",
+        "totalWithdrawnCents",
+        "totalProfitSettledCents",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InvestmentPosition": {
+      "title": "InvestmentPosition",
+      "description": "An active or settled asset-backed investment contract owned by a user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetTitle": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["electronics", "drilling", "vehicles", "energy", "industrial"]
+        },
+        "units": {
+          "type": "number"
+        },
+        "unitPriceCents": {
+          "type": "number"
+        },
+        "principalCents": {
+          "type": "number"
+        },
+        "returnRateBps": {
+          "type": "number"
+        },
+        "expectedProfitCents": {
+          "type": "number"
+        },
+        "expectedPayoutCents": {
+          "type": "number"
+        },
+        "termDays": {
+          "type": "number"
+        },
+        "durationMs": {
+          "type": "number"
+        },
+        "cycleMode": {
+          "type": "string",
+          "enum": ["standard", "express_demo"]
+        },
+        "startedAtMs": {
+          "type": "number"
+        },
+        "maturesAtMs": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "settled"]
+        },
+        "settledAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "assetId",
+        "assetTitle",
+        "category",
+        "units",
+        "unitPriceCents",
+        "principalCents",
+        "returnRateBps",
+        "expectedProfitCents",
+        "expectedPayoutCents",
+        "termDays",
+        "durationMs",
+        "cycleMode",
+        "startedAtMs",
+        "maturesAtMs",
+        "status",
+        "settledAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Immutable ledger entry recording deposits, withdrawals, investments, and payouts.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["deposit", "withdrawal", "investment", "payout"]
+        },
+        "amountCents": {
+          "type": "number"
+        },
+        "balanceAfterCents": {
+          "type": "number"
+        },
+        "referenceTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "investmentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "method": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "type",
+        "amountCents",
+        "balanceAfterCents",
+        "referenceTitle",
+        "investmentId",
+        "method",
+        "createdAtMs",
+        "createdAt"
+      ]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "An asset bookmarked by a user.",
+      "type": "object",
+      "properties": {
+        "assetId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["assetId", "ownerId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWallet" },
+      "description": "Private wallet record for each authenticated user."
+    },
+    "/users/{userId}/investments/{investmentId}": {
+      "schema": { "$ref": "#/entities/InvestmentPosition" },
+      "description": "Active and settled asset investment positions belonging to the user."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Append-only wallet and settlement transaction ledger belonging to the user."
+    },
+    "/users/{userId}/watchlist/{assetId}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "Bookmarked marketplace assets belonging to the user."
+    }
+  }
+}
