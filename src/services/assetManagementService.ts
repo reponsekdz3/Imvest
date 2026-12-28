@@ -37,9 +37,9 @@ export async function listManagedAssets(isAdmin: boolean): Promise<ManagedAsset[
   const snapshot = await getDocs(
     isAdmin
       ? query(assetsRef, orderBy('updatedAtMs', 'desc'))
-      : query(assetsRef, where('status', '==', 'published'), orderBy('updatedAtMs', 'desc'))
+      : query(assetsRef, where('status', '==', 'published'))
   );
-  return snapshot.docs.map((item) => item.data() as ManagedAsset);
+  return snapshot.docs.map((item) => item.data() as ManagedAsset).sort((a, b) => b.updatedAtMs - a.updatedAtMs);
 }
 
 export async function uploadManagedAssetImage(
