@@ -66,16 +66,12 @@ import {
 const CURRENCY_CYCLE: CurrencyCode[] = ['USD', 'EUR', 'GBP', 'CHF', 'CAD', 'JPY', 'AUD'];
 
 const DEFAULT_PAYMENT_STATUS: PaymentGatewayStatus = {
-  mode: 'sandbox',
-  provider: 'Meridian Sandbox Gateway',
-  supportsHostedCheckout: true,
+  mode: 'disabled',
+  provider: 'Payments not configured',
+  supportsHostedCheckout: false,
   supportedCurrencies: CURRENCY_CYCLE,
-  depositMethods: [
-    { id: 'card_hosted', label: 'Card via Hosted Checkout', feeBps: 0, eta: 'Instant' },
-    { id: 'ach_bank', label: 'ACH Bank Transfer', feeBps: 0, eta: '1–2 business days' },
-    { id: 'wire_desk', label: 'Treasury Wire Transfer', feeBps: 0, eta: 'Same day' },
-  ],
-  payoutRail: 'ACH / SEPA Connected Bank Account',
+  depositMethods: [],
+  payoutRail: 'Unavailable until approved provider onboarding and verification are complete',
 };
 
 const DEFAULT_BENCHMARKS: MacroBenchmark[] = [
@@ -106,7 +102,7 @@ const DEFAULT_HEALTH: SystemHealthResponse = {
   ok: true,
   timestampMs: Date.now(),
   uptimeSec: 1,
-  services: { fxFeed: 'pending', macroFeed: 'pending', paymentGateway: 'sandbox' },
+  services: { fxFeed: 'pending', macroFeed: 'pending', paymentGateway: 'disabled' },
 };
 
 function AppShell() {
@@ -193,13 +189,13 @@ function AppShell() {
     const params = new URLSearchParams(window.location.search);
     const checkoutParam = params.get('checkout');
     if (checkoutParam === 'success') {
-      showToast('Hosted checkout completed. Verify funds in your wallet ledger.');
+      showToast('Payment return received. No balance was changed; funds require server-side provider verification.', 'error');
       setActiveView('wallet');
       params.delete('checkout');
       const nextUrl = `${window.location.pathname}${params.toString() ? `?${params}` : ''}`;
       window.history.replaceState({}, '', nextUrl);
     } else if (checkoutParam === 'cancelled') {
-      showToast('Checkout session was cancelled. No funds were charged.', 'error');
+      showToast('Checkout was cancelled. No funds were charged.', 'error');
       setActiveView('wallet');
       params.delete('checkout');
       const nextUrl = `${window.location.pathname}${params.toString() ? `?${params}` : ''}`;
@@ -417,16 +413,12 @@ function AppShell() {
   };
 
   const handleDepositCheckout = async (amountCents: number, method: string) => {
-    const session = await createDepositCheckout({
-      amountCents,
-      currency,
-      method,
-    });
-
-    if (session.mode === 'live' && session.checkoutUrl) {
-      window.location.assign(session.checkoutUrl);
-      return;
+    const session = await createDepositCheckout({ amountCents, currency, method });
+    if (session.mode !== 'live' || !session.checkoutUrl) {
+      throw new Error('Deposits are unavailable until authenticated payment intents and verified provider webhooks are enabled.');
     }
+    window.location.assign(session.checkoutUrl);
+    return;
 
     const ts = Date.now();
     const nextBalance = state.wallet.availableBalanceCents + session.amountCents;
@@ -477,6 +469,9 @@ function AppShell() {
       accountType: bankAccount.accountType,
       last4: bankAccount.last4,
     });
+    if (result.mode !== 'live') {
+      throw new Error('Bank payouts are unavailable until provider beneficiary verification and transfer reconciliation are enabled.');
+    }
 
     const ts = Date.now();
     const nextBalance = state.wallet.availableBalanceCents - amountCents;
@@ -531,6 +526,8 @@ function AppShell() {
     units: number,
     cycleMode: CycleMode
   ) => {
+    showToast('Investment execution is not enabled: this catalogue is illustrative and no verified asset contracts are connected.', 'error');
+    return;
     const projection = calculateProjectedReturn(
       asset.unitPriceCents,
       units,
@@ -606,6 +603,8 @@ function AppShell() {
   };
 
   const handleClaimPosition = async (positionId: string) => {
+    showToast('Settlement is not enabled until realized asset cashflows are reconciled by the server.', 'error');
+    return;
     const target = state.investments.find((p) => p.id === positionId);
     if (!target || target.status === 'settled') return;
     if (!getPositionProgress(target, Date.now()).isMatured) return;
@@ -655,6 +654,8 @@ function AppShell() {
   };
 
   const handleReinvestPosition = async (positionId: string) => {
+    showToast('Reinvestment is unavailable until the server-side ledger and verified asset settlement are enabled.', 'error');
+    return;
     const target = state.investments.find((p) => p.id === positionId);
     if (!target || target.status === 'settled') return;
     if (!getPositionProgress(target, Date.now()).isMatured) return;
@@ -762,6 +763,8 @@ function AppShell() {
   };
 
   const handleAdvanceSimulation = async () => {
+    showToast('Manual maturity acceleration has been removed. Settlement must follow the real contract schedule.', 'error');
+    return;
     const ts = Date.now();
     const updates: Array<{ id: string; maturesAtMs: number }> = [];
     const nextInvestments = state.investments.map((pos) => {
@@ -833,7 +836,7 @@ function AppShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F6F7]">
+    <div className="imvest-shell min-h-screen flex flex-col">
       <HeaderBar
         activeView={activeView}
         onNavigate={handleNavigate}
@@ -853,7 +856,7 @@ function AppShell() {
           className={`fixed top-16 md:top-20 right-4 left-4 sm:left-auto sm:right-5 z-40 sm:max-w-sm px-4 py-3 rounded-lg border text-sm font-medium shadow-lg flex items-center justify-between gap-3 ${
             toast.tone === 'error'
               ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
-              : 'bg-[#111317] border-[#111317] text-white'
+              : 'bg-[#4B1B0D] border-[#4B1B0D] text-white'
           }`}
         >
           <span>{toast.text}</span>
@@ -868,7 +871,7 @@ function AppShell() {
         </div>
       )}
 
-      <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+      <main className="imvest-mobile-content flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-9">
         {cloudLoading ? (
           <div className="space-y-6 animate-pulse">
             <div className="h-48 bg-[#E4E4E7] rounded-xl" />
