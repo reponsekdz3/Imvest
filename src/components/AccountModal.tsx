@@ -45,7 +45,7 @@ export function AccountModal({
             </h2>
             <p className="text-sm text-[#52525B] mt-1">
               {isSignedIn
-                ? 'Your simulated wallet and investments are synced to the cloud.'
+                ? 'Your profile, saved assets and preferences are synced to the cloud.'
                 : 'Currently storing data locally in this browser. Sign in with Google to save across devices.'}
             </p>
           </div>
@@ -114,7 +114,7 @@ export function AccountModal({
                 onClick={onResetLocalDemo}
                 className="w-full py-2.5 px-4 text-sm font-medium text-[#52525B] hover:text-[#111317] border border-[#E4E4E7] hover:bg-[#F6F6F7] rounded-lg transition-colors cursor-pointer"
               >
-                Reset sample portfolio
+                Reset local workspace
               </button>
             </>
           )}
