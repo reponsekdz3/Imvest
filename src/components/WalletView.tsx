@@ -9,7 +9,6 @@ import {
   Download,
   Landmark,
   Lock,
-  Plus,
   Search,
   ShieldCheck,
   Trash2,
@@ -26,7 +25,6 @@ import type {
 import {
   buildTransactionsCsv,
   formatCurrency,
-  validateBankAccountInput,
   validateDepositInput,
   validateWithdrawalInput,
 } from '../utils/investmentMath';
@@ -44,7 +42,6 @@ interface WalletViewProps {
   initialTab?: 'deposit' | 'withdraw';
   onDepositCheckout: (amountCents: number, method: string) => Promise<void>;
   onWithdrawPayout: (amountCents: number, bankAccount: BankAccount) => Promise<void>;
-  onAddBankAccount: (account: Omit<BankAccount, 'id' | 'isDefault' | 'addedAtMs'>) => void;
   onRemoveBankAccount: (id: string) => void;
   onSetDefaultBank: (id: string) => void;
 }
@@ -64,7 +61,6 @@ export function WalletView({
   initialTab = 'deposit',
   onDepositCheckout,
   onWithdrawPayout,
-  onAddBankAccount,
   onRemoveBankAccount,
   onSetDefaultBank,
 }: WalletViewProps) {
@@ -82,13 +78,6 @@ export function WalletView({
   const [withdrawAmount, setWithdrawAmount] = useState('');
   const [withdrawError, setWithdrawError] = useState<string | null>(null);
   const [withdrawBusy, setWithdrawBusy] = useState(false);
-
-  const [showAddBank, setShowAddBank] = useState(false);
-  const [bankName, setBankName] = useState('');
-  const [accountHolder, setAccountHolder] = useState('');
-  const [accountType, setAccountType] = useState<'checking' | 'savings'>('checking');
-  const [last4, setLast4] = useState('');
-  const [bankFormError, setBankFormError] = useState<string | null>(null);
 
   const [txFilter, setTxFilter] = useState<'all' | TransactionType>('all');
   const [txSearch, setTxSearch] = useState('');
@@ -181,31 +170,6 @@ export function WalletView({
     } finally {
       setWithdrawBusy(false);
     }
-  };
-
-  const handleAddBankSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (paymentStatus.mode !== 'live') {
-      setBankFormError('Bank accounts can only be linked through the approved payment provider.');
-      return;
-    }
-    const result = validateBankAccountInput(bankName, accountHolder, last4);
-    if (!result.valid || !result.last4) {
-      setBankFormError(result.error ?? 'Check bank account details.');
-      return;
-    }
-    setBankFormError(null);
-    onAddBankAccount({
-      bankName: bankName.trim(),
-      accountHolder: accountHolder.trim(),
-      accountType,
-      last4: result.last4,
-    });
-    setBankName('');
-    setAccountHolder('');
-    setAccountType('checking');
-    setLast4('');
-    setShowAddBank(false);
   };
 
   const handleExportCsv = () => {
@@ -584,100 +548,20 @@ export function WalletView({
         <aside className="lg:col-span-5 bg-white border border-[#E4E4E7] rounded-xl p-5 sm:p-6 flex flex-col gap-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-[#111317]">
-                Connected Bank Accounts
-              </h2>
-              <p className="text-xs text-[#52525B] mt-1">
-                Bank details appear here only after provider-side beneficiary verification.
+              <h2 className="text-base font-semibold text-[#111317]">Payout destinations</h2>
+              <p className="mt-1 text-xs text-[#52525B]">
+                A bank destination will appear only after the payment provider verifies ownership and returns a beneficiary reference.
               </p>
             </div>
-            <button
-              type="button"
-              disabled={!isLiveGateway}
-              onClick={() => {
-                setShowAddBank((v) => !v);
-                setBankFormError(null);
-              }}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#C2410C] border border-[#D4D4D8] hover:bg-[#F6F6F7] rounded-lg transition-colors cursor-pointer shrink-0 min-h-[34px]"
-            >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              {showAddBank ? 'Cancel' : 'Provider setup pending'}
-            </button>
+            <span className="shrink-0 rounded-lg border border-[#F0D9CD] bg-[#FFF7F2] px-3 py-2 text-[10px] font-bold text-[#8F2F12]">
+              Verification pending
+            </span>
           </div>
-
-          {showAddBank && isLiveGateway && (
-            <form
-              onSubmit={handleAddBankSubmit}
-              className="p-4 rounded-lg bg-[#F6F6F7] border border-[#E4E4E7] space-y-3"
-            >
-              <p className="text-[11px] font-medium text-[#27272A]">
-                Link masked destination metadata. Never enter full account or routing numbers.
-              </p>
-              <input
-                type="text"
-                value={bankName}
-                onChange={(e) => setBankName(e.target.value)}
-                placeholder="Bank name (e.g. Chase, Barclays)"
-                maxLength={60}
-                className="w-full px-3 py-2 bg-white border border-[#D4D4D8] rounded-lg text-xs focus:border-[#C2410C] focus:outline-none min-h-[38px]"
-              />
-              <input
-                type="text"
-                value={accountHolder}
-                onChange={(e) => setAccountHolder(e.target.value)}
-                placeholder="Account holder name"
-                maxLength={60}
-                className="w-full px-3 py-2 bg-white border border-[#D4D4D8] rounded-lg text-xs focus:border-[#C2410C] focus:outline-none min-h-[38px]"
-              />
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="relative">
-                  <select
-                    value={accountType}
-                    onChange={(e) =>
-                      setAccountType(e.target.value as 'checking' | 'savings')
-                    }
-                    aria-label="Account type"
-                    className="w-full appearance-none pl-3 pr-8 py-2 bg-white border border-[#D4D4D8] rounded-lg text-xs focus:border-[#C2410C] focus:outline-none min-h-[38px] cursor-pointer"
-                  >
-                    <option value="checking">Checking</option>
-                    <option value="savings">Savings</option>
-                  </select>
-                  <ChevronDown
-                    className="w-3.5 h-3.5 text-[#71717A] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                </div>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={last4}
-                  onChange={(e) => setLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                  placeholder="Last 4 digits"
-                  aria-label="Last 4 digits only"
-                  className="w-full px-3 py-2 bg-white border border-[#D4D4D8] rounded-lg font-mono text-xs tabular-nums focus:border-[#C2410C] focus:outline-none min-h-[38px]"
-                />
-              </div>
-
-              {bankFormError && (
-                <p role="alert" className="text-xs text-[#B91C1C]">
-                  {bankFormError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                className="w-full py-2 text-xs font-medium text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-lg transition-colors cursor-pointer min-h-[38px]"
-              >
-                Save Masked Account
-              </button>
-            </form>
-          )}
 
           <div className="space-y-2.5 flex-1">
             {bankAccounts.length === 0 ? (
               <p className="text-xs text-[#52525B] py-4 text-center border border-dashed border-[#E4E4E7] rounded-lg">
-                Add a masked bank account to receive profit payouts.
+                No beneficiary is connected. Imvest does not accept manual bank labels as proof of account ownership.
               </p>
             ) : (
               bankAccounts.map((bank) => (
