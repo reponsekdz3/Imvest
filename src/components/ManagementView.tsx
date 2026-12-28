@@ -6,6 +6,7 @@ import {
   Download,
   RefreshCw,
   SlidersHorizontal,
+  ShieldCheck,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
@@ -21,12 +22,14 @@ import {
   YAxis,
 } from 'recharts';
 import { CATEGORY_LABELS } from '../data/catalog';
+import { AssetAdminPanel } from './AssetAdminPanel';
 import type {
   AssetCategory,
   CatalogAsset,
   CurrencyCode,
   InvestmentPosition,
   LedgerTransaction,
+  ManagedAsset,
   ManagementSettings,
   MarketPulseResponse,
   PaymentGatewayStatus,
@@ -62,6 +65,10 @@ interface ManagementViewProps {
   onRemoveAlert: (id: string) => void;
   onUpdateSettings: (next: ManagementSettings) => void;
   onSelectAsset: (asset: CatalogAsset) => void;
+  isAdmin: boolean;
+  adminAssets: ManagedAsset[];
+  adminAssetsLoading: boolean;
+  onRefreshAdminAssets: () => Promise<void>;
 }
 
 const CATEGORIES: AssetCategory[] = ['electronics', 'drilling', 'vehicles', 'energy', 'industrial'];
@@ -87,6 +94,10 @@ export function ManagementView({
   onRemoveAlert,
   onUpdateSettings,
   onSelectAsset,
+  isAdmin,
+  adminAssets,
+  adminAssetsLoading,
+  onRefreshAdminAssets,
 }: ManagementViewProps) {
   // Simulator state
   const [simAssetId, setSimAssetId] = useState(assets[0]?.id ?? 'vanguard-hydraulic-rig');
@@ -206,6 +217,21 @@ export function ManagementView({
           {refreshingFeeds ? 'Refreshing Live APIs...' : 'Refresh Live Feeds'}
         </button>
       </div>
+
+      {isAdmin && (
+        <AssetAdminPanel
+          assets={adminAssets}
+          loading={adminAssetsLoading}
+          onChanged={onRefreshAdminAssets}
+        />
+      )}
+
+      {!isAdmin && (
+        <section className="flex items-start gap-3 rounded-xl border border-[#E9D1C3] bg-[#FFFAF7] p-4 text-xs leading-relaxed text-[#806A5E]">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#8F2F12]" />
+          <p><strong className="text-[#6E321A]">Administrator tools are protected.</strong> Asset creation, pricing, publication and image uploads are available only to accounts provisioned with the Firebase admin claim.</p>
+        </section>
+      )}
 
       {/* Live API & Service Status Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 bg-white border border-[#E4E4E7] rounded-xl overflow-hidden">

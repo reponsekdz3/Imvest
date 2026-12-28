@@ -8,6 +8,8 @@ export type TransactionType = 'deposit' | 'withdrawal' | 'investment' | 'payout'
 
 export type AppView = 'overview' | 'marketplace' | 'portfolio' | 'manage' | 'wallet';
 
+export type AssetPublicationStatus = 'draft' | 'published' | 'archived';
+
 export type CurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CHF' | 'CAD' | 'JPY' | 'AUD';
 
 export const ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
@@ -61,6 +63,14 @@ export interface CatalogAsset {
   specs: AssetSpecItem[];
   priceHistory: PriceHistoryPoint[];
   featured?: boolean;
+}
+
+export interface ManagedAsset extends CatalogAsset {
+  status: AssetPublicationStatus;
+  createdAtMs: number;
+  updatedAtMs: number;
+  createdBy: string;
+  imageStoragePath: string;
 }
 
 export interface BankAccount {

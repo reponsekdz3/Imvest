@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /assets/{assetId}/{fileName} {
+      // Asset cover images are public marketplace media; uploads and changes are admin-only.
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.token.admin == true
+        && request.resource.size > 0
+        && request.resource.size <= 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|avif)');
+      allow delete: if request.auth != null && request.auth.token.admin == true;
+    }
+  }
+}

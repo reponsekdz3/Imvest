@@ -1,0 +1,153 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from 'firebase/firestore';
+import {
+  deleteObject,
+  getDownloadURL,
+  ref,
+  uploadBytesResumable,
+} from 'firebase/storage';
+import { auth, db, storage } from '../lib/firebase';
+import type { AssetCategory, AssetPublicationStatus, ManagedAsset } from '../types';
+
+const ASSETS_COLLECTION = 'assets';
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+
+function assertAdmin() {
+  if (!auth.currentUser) throw new Error('Sign in with an administrator account first.');
+}
+
+function safeAssetId(value: string) {
+  const id = value.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!id || id.length > 64) throw new Error('Asset code must produce a valid ID of 1–64 characters.');
+  return id;
+}
+
+export async function listManagedAssets(isAdmin: boolean): Promise<ManagedAsset[]> {
+  const assetsRef = collection(db, ASSETS_COLLECTION);
+  const snapshot = await getDocs(
+    isAdmin
+      ? query(assetsRef, orderBy('updatedAtMs', 'desc'))
+      : query(assetsRef, where('status', '==', 'published'))
+  );
+  return snapshot.docs.map((item) => item.data() as ManagedAsset).sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+}
+
+export async function uploadManagedAssetImage(
+  assetId: string,
+  file: File,
+  onProgress: (percent: number) => void
+): Promise<{ downloadUrl: string; storagePath: string }> {
+  assertAdmin();
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    throw new Error('Choose a JPG, PNG, WebP or AVIF image.');
+  }
+  if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
+    throw new Error('Image must be smaller than 8 MB.');
+  }
+  const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+  const storagePath = `assets/${safeAssetId(assetId)}/cover.${extension}`;
+  const task = uploadBytesResumable(ref(storage, storagePath), file, {
+    contentType: file.type,
+    customMetadata: { uploadedBy: auth.currentUser?.uid ?? '' },
+  });
+  const downloadUrl = await new Promise<string>((resolve, reject) => {
+    task.on(
+      'state_changed',
+      (snapshot) => onProgress(Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100)),
+      reject,
+      async () => resolve(await getDownloadURL(task.snapshot.ref))
+    );
+  });
+  return { downloadUrl, storagePath };
+}
+
+export async function saveManagedAsset(
+  asset: ManagedAsset,
+  previousStoragePath?: string
+): Promise<void> {
+  assertAdmin();
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Administrator session expired. Sign in again.');
+  if (!asset.imageUrl || !asset.imageStoragePath) {
+    throw new Error('Upload an asset image before saving this listing.');
+  }
+  if (!Number.isSafeInteger(asset.unitPriceCents) || asset.unitPriceCents <= 0) {
+    throw new Error('Enter a valid asset price.');
+  }
+  if (!Number.isInteger(asset.returnRateBps) || asset.returnRateBps < 1 || asset.returnRateBps > 10000) {
+    throw new Error('Profit target must be between 0.01% and 100%.');
+  }
+  if (!Number.isInteger(asset.termDays) || asset.termDays < 1 || asset.termDays > 1825) {
+    throw new Error('Term must be between 1 and 1,825 days.');
+  }
+  await setDoc(doc(db, ASSETS_COLLECTION, asset.id), {
+    ...asset,
+    createdBy: asset.createdBy || currentUser.uid,
+    updatedAtMs: Date.now(),
+    updatedAt: serverTimestamp(),
+    ...(asset.createdAtMs ? {} : { createdAt: serverTimestamp() }),
+  }, { merge: true });
+  if (previousStoragePath && previousStoragePath !== asset.imageStoragePath) {
+    await deleteObject(ref(storage, previousStoragePath)).catch(() => undefined);
+  }
+}
+
+export async function removeManagedAsset(asset: ManagedAsset): Promise<void> {
+  assertAdmin();
+  await deleteDoc(doc(db, ASSETS_COLLECTION, asset.id));
+  if (asset.imageStoragePath) {
+    await deleteObject(ref(storage, asset.imageStoragePath)).catch(() => undefined);
+  }
+}
+
+export function makeManagedAsset(input: {
+  id: string;
+  title: string;
+  code: string;
+  category: AssetCategory;
+  unitPriceCents: number;
+  returnRateBps: number;
+  minReturnBps: number;
+  termDays: number;
+  availableUnits: number;
+  totalUnits: number;
+  operatorRegion: string;
+  riskTier: 'Conservative' | 'Balanced' | 'Growth';
+  summary: string;
+  imageUrl: string;
+  imageStoragePath: string;
+  status: AssetPublicationStatus;
+  createdBy: string;
+  createdAtMs?: number;
+}): ManagedAsset {
+  const now = Date.now();
+  const priceDollars = input.unitPriceCents / 100;
+  return {
+    ...input,
+    priceChange30dPct: 0,
+    expressSeconds: 0,
+    offeringWindowHours: 0,
+    utilizationPct: 0,
+    payoutSchedule: 'Indicative target only — contractual cashflows not verified',
+    highlights: ['Administrator-managed listing', 'Terms subject to due diligence and approval'],
+    specs: [
+      { label: 'Listing code', value: input.code },
+      { label: 'Asset location', value: input.operatorRegion },
+      { label: 'Contract term', value: `${input.termDays} days` },
+      { label: 'Available units', value: String(input.availableUnits) },
+    ],
+    priceHistory: [{ label: 'Listed', priceDollars, yieldPct: input.returnRateBps / 100 }],
+    createdAtMs: input.createdAtMs ?? now,
+    updatedAtMs: now,
+  };
+}

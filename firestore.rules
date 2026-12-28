@@ -173,5 +173,41 @@ service cloud.firestore {
           && isOwner(userId);
       }
     }
+    match /assets/{assetId} {
+      allow get, list: if (request.auth != null && request.auth.token.admin == true)
+        || resource.data.status == 'published';
+      allow create: if request.auth != null
+        && request.auth.token.admin == true
+        && request.resource.data.id == assetId
+        && request.resource.data.status in ['draft', 'published', 'archived']
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 100
+        && request.resource.data.code is string
+        && request.resource.data.unitPriceCents is int
+        && request.resource.data.unitPriceCents > 0
+        && request.resource.data.returnRateBps is int
+        && request.resource.data.returnRateBps > 0
+        && request.resource.data.returnRateBps <= 10000
+        && request.resource.data.termDays is int
+        && request.resource.data.termDays >= 1
+        && request.resource.data.termDays <= 1825
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageStoragePath is string;
+      allow update: if request.auth != null
+        && request.auth.token.admin == true
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.unitPriceCents is int
+        && request.resource.data.unitPriceCents > 0
+        && request.resource.data.returnRateBps is int
+        && request.resource.data.returnRateBps > 0
+        && request.resource.data.returnRateBps <= 10000
+        && request.resource.data.status in ['draft', 'published', 'archived']
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageStoragePath is string;
+      allow delete: if request.auth != null && request.auth.token.admin == true;
+    }
+
   }
 }
