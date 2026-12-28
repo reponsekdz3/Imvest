@@ -292,16 +292,12 @@ async function startServer() {
   app.get('/api/payments/status', (_req, res) => {
     const stripeKey = getStripeKey();
     res.json({
-      mode: stripeKey ? 'live' : 'sandbox',
-      provider: stripeKey ? 'Stripe Checkout' : 'Meridian Sandbox Gateway',
-      supportsHostedCheckout: true,
+      mode: 'sandbox',
+      provider: 'Payments disabled — secure settlement integration required',
+      supportsHostedCheckout: false,
       supportedCurrencies: SUPPORTED_CURRENCIES,
-      depositMethods: [
-        { id: 'card_hosted', label: 'Card via Hosted Checkout', feeBps: 0, eta: 'Instant' },
-        { id: 'ach_bank', label: 'ACH Bank Transfer', feeBps: 0, eta: '1–2 business days (instant in sandbox)' },
-        { id: 'wire_desk', label: 'Treasury Wire Transfer', feeBps: 0, eta: 'Same day (instant in sandbox)' },
-      ],
-      payoutRail: 'ACH / SEPA Connected Bank Account',
+      depositMethods: [],
+      payoutRail: 'Unavailable until verified payout-provider onboarding is complete',
     });
   });
 
