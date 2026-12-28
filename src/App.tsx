@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { AssetAdminPanel } from './components/AssetAdminPanel';
 import { AccountModal } from './components/AccountModal';
 import { AssetCompareModal } from './components/AssetCompareModal';
 import { AssetDetailDrawer } from './components/AssetDetailDrawer';
@@ -13,6 +14,7 @@ import { OverviewView } from './components/OverviewView';
 import { PortfolioView } from './components/PortfolioView';
 import { WalletView } from './components/WalletView';
 import { CATALOG_ASSETS } from './data/catalog';
+import { listManagedAssets } from './services/assetManagementService';
 import { auth, googleProvider } from './lib/firebase';
 import {
   fetchFxRates,
@@ -36,6 +38,7 @@ import type {
   CycleMode,
   InvestmentPosition,
   LedgerTransaction,
+  ManagedAsset,
   MacroBenchmark,
   ManagementSettings,
   MarketPulseResponse,
@@ -120,6 +123,9 @@ function AppShell() {
   );
 
   const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [managedAssets, setManagedAssets] = useState<ManagedAsset[]>([]);
+  const [adminAssetsLoading, setAdminAssetsLoading] = useState(true);
   const [authReady, setAuthReady] = useState(false);
   const [cloudLoading, setCloudLoading] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
@@ -196,6 +202,12 @@ function AppShell() {
       setUser(nextUser);
       setAuthReady(true);
       if (nextUser) {
+        try {
+          const token = await nextUser.getIdTokenResult(true);
+          setIsAdmin(token.claims.admin === true);
+        } catch {
+          setIsAdmin(false);
+        }
         setCloudLoading(true);
         try {
           const cloudState = await loadOrCreateCloudState(
@@ -220,11 +232,30 @@ function AppShell() {
           setCloudLoading(false);
         }
       } else {
+        setIsAdmin(false);
         setState(loadLocalState());
       }
     });
     return unsubscribe;
   }, [showToast]);
+
+  const refreshManagedAssets = useCallback(async () => {
+    setAdminAssetsLoading(true);
+    try {
+      const records = await listManagedAssets(isAdmin);
+      setManagedAssets(records);
+    } finally {
+      setAdminAssetsLoading(false);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!authReady) return;
+    void refreshManagedAssets().catch((error) => {
+      console.error('Asset catalogue sync failed:', error);
+      showToast('Asset catalogue could not be refreshed from Firebase.', 'error');
+    });
+  }, [authReady, refreshManagedAssets, showToast]);
 
   // Persist local guest state (and keep masked bank metadata synced locally)
   useEffect(() => {
@@ -315,14 +346,22 @@ function AppShell() {
     [activePositions, nowMs]
   );
 
+  const marketAssets = useMemo(() => {
+    const byId = new Map(CATALOG_ASSETS.map((asset) => [asset.id, asset]));
+    for (const asset of managedAssets) {
+      if (asset.status === 'published' || isAdmin) byId.set(asset.id, asset);
+    }
+    return [...byId.values()];
+  }, [managedAssets, isAdmin]);
+
   const featuredAssets = useMemo(
-    () => CATALOG_ASSETS.filter((a) => a.featured).slice(0, 3),
-    []
+    () => marketAssets.filter((asset) => asset.featured || managedAssets.some((item) => item.id === asset.id && item.status === 'published')).slice(0, 3),
+    [marketAssets, managedAssets]
   );
 
   const comparedAssets = useMemo(
-    () => CATALOG_ASSETS.filter((a) => compareIds.includes(a.id)),
-    [compareIds]
+    () => marketAssets.filter((asset) => compareIds.includes(asset.id)),
+    [marketAssets, compareIds]
   );
 
   const handleNavigate = (view: AppView) => {
@@ -513,7 +552,7 @@ function AppShell() {
           <OverviewView
             summary={summary}
             featuredAssets={featuredAssets}
-            totalCatalogCount={CATALOG_ASSETS.length}
+            totalCatalogCount={marketAssets.length}
             recentTransactions={state.transactions}
             activePositions={activePositions}
             maturedPositions={maturedPositions}
@@ -529,7 +568,7 @@ function AppShell() {
           />
         ) : activeView === 'marketplace' ? (
           <MarketplaceView
-            assets={CATALOG_ASSETS}
+            assets={marketAssets}
             watchlist={state.watchlist}
             compareIds={compareIds}
             currency={currency}
@@ -569,6 +608,10 @@ function AppShell() {
             refreshingFeeds={refreshingFeeds}
             priceAlerts={priceAlerts}
             settings={managementSettings}
+            isAdmin={isAdmin}
+            adminAssets={managedAssets}
+            adminAssetsLoading={adminAssetsLoading}
+            onRefreshAdminAssets={refreshManagedAssets}
             onRefreshFeeds={() => void loadLiveFeeds(true)}
             onAddAlert={handleAddAlert}
             onToggleAlert={handleToggleAlert}
