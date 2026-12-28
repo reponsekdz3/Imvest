@@ -19,7 +19,7 @@ const EVIDENCE_TYPES: Array<{ value: DiligenceEvidenceType; label: string; descr
 type EvidenceFile = { type: DiligenceEvidenceType; storagePath: string; sha256: string; size?: number; contentType?: string };
 type Review = { uid: string; decision: string; notes?: string; reviewedAtMs: number };
 type VerificationCase = {
-  assetId: string; status: string; revision: number; submittedBy: string;
+  assetId: string; status: string; revision: number; submittedBy: string; stale?: boolean;
   evidence: EvidenceFile[]; approvals: Review[]; approvalCount: number; submittedAtMs: number;
 };
 const emptyFiles = (): Record<DiligenceEvidenceType, File | null> => ({
@@ -172,7 +172,7 @@ export function AssetVerificationPanel({ assets }: { assets: ManagedAsset[] }) {
         </select>
       </label>
 
-      {record ? (
+      {record && !record.stale ? (
         <div className="space-y-3 rounded-xl border border-[#E8DCD4] bg-[#FFFCFA] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><p className="text-xs font-bold text-[#28170F]">Case revision {record.revision}</p><p className="mt-1 text-[10px] text-[#806A5E]">Submitted by {record.submittedBy}</p></div>
@@ -203,6 +203,7 @@ export function AssetVerificationPanel({ assets }: { assets: ManagedAsset[] }) {
         </div>
       ) : (
         <div className="space-y-3 rounded-xl border border-dashed border-[#DCC4B6] bg-[#FFFAF7] p-3">
+          {record?.stale && <p className="rounded-lg border border-[#EBC9B7] bg-[#FFF1E8] px-3 py-2 text-[11px] text-[#8F2F12]">Asset terms changed after the previous approval. Submit fresh evidence for a new independent review.</p>}
           <p className="text-xs font-bold text-[#422719]">Submit evidence for independent review</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {EVIDENCE_TYPES.map((item) => <label key={item.value} className="space-y-1 rounded-lg border border-[#E8DCD4] bg-white p-3">

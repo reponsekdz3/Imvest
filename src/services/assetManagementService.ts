@@ -90,13 +90,23 @@ export async function saveManagedAsset(
   if (!Number.isInteger(asset.termDays) || asset.termDays < 1 || asset.termDays > 1825) {
     throw new Error('Term must be between 1 and 1,825 days.');
   }
+  const requestedStatus = asset.status;
   await setDoc(doc(db, ASSETS_COLLECTION, asset.id), {
     ...asset,
+    status: requestedStatus === 'published' ? 'draft' : requestedStatus,
     createdBy: asset.createdBy || currentUser.uid,
     updatedAtMs: Date.now(),
     updatedAt: serverTimestamp(),
     ...(asset.createdAtMs ? {} : { createdAt: serverTimestamp() }),
   }, { merge: true });
+  if (requestedStatus === 'published') {
+    const token = await currentUser.getIdToken();
+    const response = await fetch('/api/admin/assets/' + encodeURIComponent(asset.id) + '/publish', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token }, cache: 'no-store',
+    });
+    const result = await response.json().catch(() => ({})) as { error?: string };
+    if (!response.ok) throw new Error(result.error || 'Asset publication was blocked by due-diligence checks.');
+  }
   if (previousStoragePath && previousStoragePath !== asset.imageStoragePath) {
     await deleteObject(ref(storage, previousStoragePath)).catch(() => undefined);
   }

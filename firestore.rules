@@ -25,12 +25,6 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    function hasApprovedAssetVerification(assetId) {
-      return exists(/databases/$(database)/documents/assetVerificationCases/$(assetId))
-        && get(/databases/$(database)/documents/assetVerificationCases/$(assetId)).data.status == 'approved'
-        && get(/databases/$(database)/documents/assetVerificationCases/$(assetId)).data.approvalCount >= 2;
-    }
-
     function incoming() {
       return request.resource.data;
     }
@@ -205,8 +199,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.auth.token.admin == true
         && request.resource.data.id == assetId
-        && request.resource.data.status in ['draft', 'published', 'archived']
-        && (request.resource.data.status != 'published' || hasApprovedAssetVerification(assetId))
+        && request.resource.data.status in ['draft', 'archived']
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
         && request.resource.data.title.size() <= 100
@@ -230,8 +223,7 @@ service cloud.firestore {
         && request.resource.data.returnRateBps is int
         && request.resource.data.returnRateBps > 0
         && request.resource.data.returnRateBps <= 10000
-        && request.resource.data.status in ['draft', 'published', 'archived']
-        && (request.resource.data.status != 'published' || hasApprovedAssetVerification(assetId))
+        && request.resource.data.status in ['draft', 'archived']
         && request.resource.data.imageUrl is string
         && request.resource.data.imageStoragePath is string;
       allow delete: if request.auth != null && request.auth.token.admin == true;
