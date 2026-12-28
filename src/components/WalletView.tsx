@@ -474,15 +474,8 @@ export function WalletView({
                   Connected bank destination
                 </label>
                 {bankAccounts.length === 0 ? (
-                  <div className="p-4 rounded-lg border border-dashed border-[#CBD5E1] text-xs text-[#52525B] flex items-center justify-between gap-3">
-                    <span>No bank account linked yet.</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddBank(true)}
-                      className="text-[#C2410C] font-medium hover:underline cursor-pointer whitespace-nowrap"
-                    >
-                      + Link bank
-                    </button>
+                  <div className="p-4 rounded-lg border border-dashed border-[#E9D8CE] bg-[#FFFAF7] text-xs leading-relaxed text-[#806A5E]">
+                    No verified payout destination is connected. Linkage is unavailable until an approved payment provider verifies the beneficiary.
                   </div>
                 ) : (
                   <div className="relative">
