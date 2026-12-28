@@ -38,6 +38,14 @@ Copy `.env.example` to `.env` and configure only server-side secrets in the depl
 - Wallet: deposit and payout interface (financial routes currently fail closed).
 - Management: watchlists, alerts, and settings.
 
+## Homepage and trust experience
+
+- Responsive investor welcome area with direct routes to the marketplace, watchlist and portfolio.
+- Top-invested rankings and recent activity are read only from privacy-filtered public aggregates written by the trusted ledger; empty or unavailable feeds never fall back to fabricated rankings.
+- Ranking concentration bars show each asset's share of the five displayed entries, not the entire marketplace.
+- Blockchain registry status and asset-record fingerprint verification are separate from legal ownership or investment-performance claims.
+- AI due-diligence review is an administrator-only evidence-gap assistant. It does not certify an asset or approve an offering.
+
 ## Quality gates
 
 Run the automated checks before proposing a release:
@@ -53,7 +61,7 @@ The investment-math tests use explicit fixtures and assert that new accounts sta
 
 ## Financial safety status
 
-**Imvest is not currently production-ready for real-money investment or payouts.** The app uses Firebase Authentication and Firestore for account/profile and saved-item workspace data, but does not yet have a server-authoritative financial ledger. Financial Firestore writes from browser clients are denied by the current rules.
+**Imvest is not currently production-ready for real-money investment or payouts.** The app uses Firebase Authentication and Firestore for account/profile and saved-item workspace data, but does not yet have a server-authoritative financial ledger. The administrator AI review endpoint also requires a verified Firebase email, an administrator claim, and a recent authentication session. Financial Firestore writes from browser clients are denied by the current rules.
 
 Deposit and payout endpoints return HTTP 503 until authenticated server-side payment intents, signed provider webhooks, immutable ledger posting, beneficiary verification, and reconciliation are implemented. A checkout redirect or browser success URL is not proof of payment. Adding a payment key alone must not enable money flows.
 

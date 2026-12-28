@@ -330,8 +330,11 @@ async function verifyFirebaseAdminToken(token: string): Promise<boolean> {
     || payload.aud !== projectId
     || payload.iss !== 'https://securetoken.google.com/' + projectId
     || typeof payload.sub !== 'string' || payload.sub.length < 1 || payload.sub.length > 128
+    || payload.email_verified !== true
     || typeof payload.exp !== 'number' || payload.exp <= now
     || typeof payload.iat !== 'number' || payload.iat > now + 60
+    || typeof payload.auth_time !== 'number' || payload.auth_time > now + 60
+    || now - payload.auth_time > 12 * 60 * 60
     || payload.admin !== true) return false;
   try {
     const cert = (await getFirebaseCerts())[header.kid];
@@ -429,6 +432,8 @@ async function startServer() {
       }) : [],
     };
     if (!asset.id || !asset.title || !asset.code || !asset.summary
+      || !['electronics', 'drilling', 'vehicles', 'energy', 'industrial'].includes(asset.category)
+      || !['Conservative', 'Balanced', 'Growth'].includes(asset.riskTier)
       || !Number.isSafeInteger(asset.unitPriceCents) || asset.unitPriceCents <= 0
       || !Number.isSafeInteger(asset.targetRateBps) || asset.targetRateBps < 1 || asset.targetRateBps > 10000
       || !Number.isSafeInteger(asset.termDays) || asset.termDays < 1 || asset.termDays > 1825) {
