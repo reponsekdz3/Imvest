@@ -8,7 +8,7 @@
 
 ## Financial integrity: release blockers
 
-The current client architecture still performs wallet, investment, and transaction mutations from the browser through Firebase client SDK calls. Firestore rules currently permit authenticated users to change wallet balances and investment lifecycle fields. That is not a safe basis for real-money investment. Do not enable live deposits, withdrawals, or investment purchases against this architecture.
+The original client architecture performed wallet, investment, and transaction mutations directly through Firebase client SDK calls. This branch now denies browser-side writes to financial wallet fields, investment positions and ledger transactions. This is a safety gate, not a replacement for a server-authoritative ledger. Do not enable live deposits, withdrawals, or investment purchases against this architecture.
 
 Before real funds can be accepted, implement all of the following:
 
