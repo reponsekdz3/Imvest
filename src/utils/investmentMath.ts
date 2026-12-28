@@ -571,168 +571,35 @@ export function buildPositionsCsv(positions: InvestmentPosition[]): string {
 }
 
 export function createDefaultBankAccounts(): BankAccount[] {
-  return [
-    {
-      id: 'bank-seed-01',
-      bankName: 'First Republic Treasury (Sandbox)',
-      accountHolder: 'Portfolio Owner',
-      accountType: 'checking',
-      last4: '4821',
-      isDefault: true,
-      addedAtMs: Date.now() - 45 * 24 * 3600 * 1000,
-    },
-  ];
+  // A bank destination is only added after a regulated provider completes
+  // beneficiary ownership verification. Never invent a connected account.
+  return [];
 }
 
-export function createSeedState(uid = 'local-demo-user', displayName = 'Portfolio Owner'): PortfolioState {
+export function createSeedState(
+  uid = 'local-user',
+  displayName = 'Portfolio Owner'
+): PortfolioState {
   const now = Date.now();
-  const oneHour = 3600 * 1000;
-  const oneDay = 24 * oneHour;
-
-  const maturedStarted = now - 5 * oneDay;
-  const maturedEnd = now - 15 * 60 * 1000;
-  const posMatured: InvestmentPosition = {
-    id: 'inv-seed-cinema-01',
-    ownerId: uid,
-    assetId: 'helios-cinema-kit',
-    assetTitle: 'Helios 8K Cinema Production Kit',
-    category: 'electronics',
-    units: 1,
-    unitPriceCents: 245_000,
-    principalCents: 245_000,
-    returnRateBps: 1140,
-    expectedProfitCents: 27_930,
-    expectedPayoutCents: 272_930,
-    termDays: 45,
-    durationMs: maturedEnd - maturedStarted,
-    cycleMode: 'express_demo',
-    startedAtMs: maturedStarted,
-    maturesAtMs: maturedEnd,
-    status: 'active',
-    settledAtMs: 0,
-  };
-
-  const rigStarted = now - 74 * oneDay;
-  const rigEnd = now + 46 * oneDay;
-  const posActiveRig: InvestmentPosition = {
-    id: 'inv-seed-rig-02',
-    ownerId: uid,
-    assetId: 'vanguard-hydraulic-rig',
-    assetTitle: 'Vanguard Hydraulic Core Rig',
-    category: 'drilling',
-    units: 1,
-    unitPriceCents: 1_250_000,
-    principalCents: 1_250_000,
-    returnRateBps: 1820,
-    expectedProfitCents: 227_500,
-    expectedPayoutCents: 1_477_500,
-    termDays: 120,
-    durationMs: rigEnd - rigStarted,
-    cycleMode: 'standard',
-    startedAtMs: rigStarted,
-    maturesAtMs: rigEnd,
-    status: 'active',
-    settledAtMs: 0,
-  };
-
-  const settledStarted = now - 82 * oneDay;
-  const settledEnd = now - 22 * oneDay;
-  const posSettled: InvestmentPosition = {
-    id: 'inv-seed-suv-03',
-    ownerId: uid,
-    assetId: 'solstice-ev-suv',
-    assetTitle: 'Solstice AWD Executive SUV',
-    category: 'vehicles',
-    units: 1,
-    unitPriceCents: 680_000,
-    principalCents: 680_000,
-    returnRateBps: 1280,
-    expectedProfitCents: 87_040,
-    expectedPayoutCents: 767_040,
-    termDays: 60,
-    durationMs: settledEnd - settledStarted,
-    cycleMode: 'standard',
-    startedAtMs: settledStarted,
-    maturesAtMs: settledEnd,
-    status: 'settled',
-    settledAtMs: settledEnd,
-  };
-
   const wallet: UserWallet = {
     uid,
     displayName,
-    availableBalanceCents: 1_592_040,
-    totalDepositedCents: 3_000_000,
+    availableBalanceCents: 0,
+    totalDepositedCents: 0,
     totalWithdrawnCents: 0,
-    totalProfitSettledCents: 87_040,
-    createdAtMs: now - 90 * oneDay,
+    totalProfitSettledCents: 0,
+    createdAtMs: now,
     updatedAtMs: now,
   };
 
-  const transactions: LedgerTransaction[] = [
-    {
-      id: 'tx-seed-005',
-      ownerId: uid,
-      type: 'investment',
-      amountCents: 245_000,
-      balanceAfterCents: 1_592_040,
-      referenceTitle: 'Helios 8K Cinema Production Kit (1 unit)',
-      investmentId: posMatured.id,
-      method: 'Wallet Balance',
-      createdAtMs: maturedStarted,
-    },
-    {
-      id: 'tx-seed-004',
-      ownerId: uid,
-      type: 'payout',
-      amountCents: 767_040,
-      balanceAfterCents: 1_837_040,
-      referenceTitle: 'Solstice AWD Executive SUV — Principal + Profit',
-      investmentId: posSettled.id,
-      method: 'Maturity Settlement',
-      createdAtMs: settledEnd,
-    },
-    {
-      id: 'tx-seed-003',
-      ownerId: uid,
-      type: 'investment',
-      amountCents: 1_250_000,
-      balanceAfterCents: 1_070_000,
-      referenceTitle: 'Vanguard Hydraulic Core Rig (1 unit)',
-      investmentId: posActiveRig.id,
-      method: 'Wallet Balance',
-      createdAtMs: rigStarted,
-    },
-    {
-      id: 'tx-seed-002',
-      ownerId: uid,
-      type: 'investment',
-      amountCents: 680_000,
-      balanceAfterCents: 2_320_000,
-      referenceTitle: 'Solstice AWD Executive SUV (1 unit)',
-      investmentId: posSettled.id,
-      method: 'Wallet Balance',
-      createdAtMs: settledStarted,
-    },
-    {
-      id: 'tx-seed-001',
-      ownerId: uid,
-      type: 'deposit',
-      amountCents: 3_000_000,
-      balanceAfterCents: 3_000_000,
-      referenceTitle: 'Initial Sandbox Capital Deposit',
-      investmentId: '',
-      method: 'ACH Bank Transfer',
-      createdAtMs: now - 90 * oneDay,
-    },
-  ];
-
   return {
     wallet,
-    investments: [posMatured, posActiveRig, posSettled],
-    transactions,
-    watchlist: ['atlas-h200-node', 'chronos-v12-tourer', 'nordic-solar-microgrid'],
-    bankAccounts: createDefaultBankAccounts(),
+    investments: [],
+    transactions: [],
+    watchlist: [],
+    bankAccounts: [],
     payoutTransfers: [],
+    priceAlerts: [],
+    managementSettings: createDefaultManagementSettings(),
   };
 }
