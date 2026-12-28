@@ -428,7 +428,6 @@ export function ManagementView({
             </ResponsiveContainer>
           </div>
           )}
-          )}
 
           <div className="divide-y divide-[#ECECEE] text-xs mt-auto">
             {pulse.categoryMomentum.map((m) => (
