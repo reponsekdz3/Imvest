@@ -333,6 +333,15 @@ async function startServer() {
       return;
     }
 
+    // Fail closed: this app currently has no authenticated payment intent,
+    // durable pending-deposit record, or verified Stripe webhook ledger.
+    // A checkout redirect or browser return URL must never credit an investor wallet.
+    res.status(503).json({
+      error: 'Deposits are temporarily disabled while secure account binding and webhook settlement are being completed. No money has been taken.',
+      code: 'PAYMENTS_NOT_READY',
+    });
+    return;
+
     const fx = await fetchLiveFxRates();
     const convertedDisplayAmount = Number(((amountCents / 100) * fx.rates[currency]).toFixed(2));
     const sessionId = `chk_${crypto.randomBytes(6).toString('hex')}`;
@@ -424,21 +433,14 @@ async function startServer() {
       return;
     }
 
-    const transferId = `po_${crypto.randomBytes(6).toString('hex')}`;
-    const stripeKey = getStripeKey();
-
-    res.json({
-      mode: stripeKey ? 'live_pending_connect' : 'sandbox',
-      transferId,
-      status: 'processing',
-      amountCents,
-      feeCents: 0,
-      destinationLabel: `${bankName} ${accountType === 'savings' ? 'Savings' : 'Checking'} •••• ${last4}`,
-      estimatedArrival: stripeKey
-        ? '1–2 business days via ACH'
-        : 'Simulated instant confirmation',
-      createdAtMs: Date.now(),
+    // Fail closed: a masked bank label is not a verified payout destination.
+    // Do not debit a wallet or display a successful transfer without provider
+    // onboarding, beneficiary verification, idempotency, and webhook reconciliation.
+    res.status(503).json({
+      error: 'Withdrawals are temporarily disabled until verified payout-provider onboarding and ledger reconciliation are available.',
+      code: 'PAYOUTS_NOT_READY',
     });
+    return;
   });
 
   const distDir = path.resolve(__dirname, 'dist');
