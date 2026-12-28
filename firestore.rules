@@ -158,7 +158,16 @@ service cloud.firestore {
       match /transactions/{transactionId} {
         allow get: if isValidId(userId) && isValidId(transactionId) && isOwner(userId);
         allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
-        // Ledger rows are append-only and may only be created by trusted server code.
+        // Legacy transaction path is retained for backwards-compatible read access only.
+        allow create, update, delete: if false;
+      }
+
+      match /ledgerTransactions/{transactionId} {
+        allow get: if isValidId(userId) && isValidId(transactionId) && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid && resource.data.ledgerSource == 'server';
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid
+          && resource.data.ledgerSource == 'server';
+        // Only the server-authoritative ledger may create financial activity.
         allow create, update, delete: if false;
       }
 

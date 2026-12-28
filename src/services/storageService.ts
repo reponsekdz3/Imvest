@@ -197,15 +197,16 @@ export async function loadOrCreateCloudState(
   const investments: InvestmentPosition[] = [];
   let transactions: LedgerTransaction[] = [];
   if (hasServerLedger) {
-    const transactionPath = `users/${uid}/transactions`;
+    const transactionPath = `users/${uid}/ledgerTransactions`;
     try {
       const transactionSnap = await getDocs(query(
-        collection(db, 'users', uid, 'transactions'),
+        collection(db, 'users', uid, 'ledgerTransactions'),
         where('ownerId', '==', uid),
         limit(100)
       ));
       transactions = transactionSnap.docs
         .map((item) => item.data() as LedgerTransaction)
+        .filter((item) => (item as LedgerTransaction & { ledgerSource?: string }).ledgerSource === 'server')
         .sort((a, b) => b.createdAtMs - a.createdAtMs);
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, transactionPath);

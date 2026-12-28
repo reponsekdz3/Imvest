@@ -268,8 +268,8 @@ async function postDepositJournal(uid: string, intentId: string, sessionId: stri
   const balance = Number(wallet.data.availableBalanceCents || 0) + amount;
   const deposited = Number(wallet.data.totalDepositedCents || 0) + amount;
   if (!Number.isSafeInteger(balance) || !Number.isSafeInteger(deposited)) throw new Error('Wallet projection overflow.');
-  writes.push(db.createWrite('users/' + uid + '/transactions', txId, {
-    id: txId, ownerId: uid, type: 'deposit', amountCents: amount, balanceAfterCents: balance,
+  writes.push(db.createWrite('users/' + uid + '/ledgerTransactions', txId, {
+    id: txId, ownerId: uid, ledgerSource: 'server', type: 'deposit', amountCents: amount, balanceAfterCents: balance,
     referenceTitle: 'Account funding', investmentId: '', method: 'Stripe hosted checkout', createdAtMs: now,
   }));
   writes.push({
