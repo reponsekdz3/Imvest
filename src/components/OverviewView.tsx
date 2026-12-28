@@ -77,7 +77,11 @@ export function OverviewView({
     .slice(0, 4);
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8 sm:space-y-10">
+      <div className="flex items-start gap-3 rounded-xl border border-[#F0D9CD] bg-[#FFF7F2] px-4 py-3.5 text-xs leading-relaxed text-[#805E4D]">
+        <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#FCE6D9] font-bold text-[#8F2F12]">i</span>
+        <p><strong className="text-[#74250E]">Preview environment.</strong> The sample asset catalogue and return assumptions are illustrative. Only the external FX and macro feeds are API-fetched; no verified assets, investment orders, cash balances or payouts are currently connected.</p>
+      </div>
       {/* Live Macro Market & FX Strip */}
       <section
         aria-label="Global market benchmarks"
@@ -127,13 +131,13 @@ export function OverviewView({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
         <div className="lg:col-span-6 flex flex-col justify-center py-1">
           <p className="text-xs font-medium tracking-wide text-[#52525B] mb-3">
-            Tangible-asset investment platform · Sandbox mode
+            Imvest · tangible asset marketplace preview
           </p>
           <h1 className="font-display text-[clamp(1.95rem,3.6vw,3.1rem)] font-bold tracking-[-0.025em] leading-[1.1] text-[#111317] mb-5">
-            Allocate capital to productive assets and track every payout cycle.
+            Explore real-world asset categories with transparent investment mathematics.
           </h1>
           <p className="text-[15px] text-[#3F3F46] leading-relaxed max-w-xl mb-7">
-            Deposit funds securely via hosted checkout, invest in enterprise electronics, hydraulic drilling machinery, and luxury fleet vehicles, and route matured returns back to your connected bank account.
+            Review indicative electronics, industrial equipment, energy and vehicle opportunities. Verified listings, investor contracts, payment collection and settlement are not yet live.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -239,8 +243,7 @@ export function OverviewView({
                 Ready for Settlement
               </h2>
               <p className="text-sm text-[#52525B]">
-                {maturedPositions.length} matured position
-                {maturedPositions.length === 1 ? '' : 's'} ready to credit to your wallet
+                {maturedPositions.length} position{maturedPositions.length === 1 ? '' : 's'} reached its expected date and awaits server-side contract verification
               </p>
             </div>
             <button
@@ -273,13 +276,9 @@ export function OverviewView({
                   <span className="font-mono text-sm font-semibold text-[#111317] tabular-nums">
                     {formatCurrency(pos.expectedPayoutCents, true, currency, rates)}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onClaimPosition(pos.id)}
-                    className="px-4 py-2 text-xs font-medium text-white bg-[#C2410C] hover:bg-[#9A3412] rounded-lg transition-colors cursor-pointer whitespace-nowrap min-h-[38px]"
-                  >
-                    Claim Payout
-                  </button>
+                  <span className="rounded-lg border border-[#F0D9CD] bg-[#FFF7F2] px-3 py-2 text-[11px] font-semibold text-[#8F2F12]">
+                    Awaiting verification
+                  </span>
                 </div>
               </div>
             ))}
@@ -296,7 +295,7 @@ export function OverviewView({
                 Portfolio Growth Curve
               </h2>
               <p className="text-xs text-[#52525B] mt-0.5">
-                6-month modeled equity trajectory vs. cash benchmark ({currency})
+                Portfolio accounting history only; no forecast or simulated yield is presented as actual performance ({currency})
               </p>
             </div>
             <span className="font-mono text-xs font-medium text-[#C2410C] tabular-nums shrink-0">
