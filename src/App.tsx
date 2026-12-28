@@ -353,26 +353,6 @@ function AppShell() {
     });
   };
 
-  const handleAddBankAccount = (
-    input: Omit<BankAccount, 'id' | 'isDefault' | 'addedAtMs'>
-  ) => {
-    const newAccount: BankAccount = {
-      ...input,
-      id: makeSafeId('bank'),
-      isDefault: bankAccounts.length === 0,
-      addedAtMs: Date.now(),
-    };
-    setState((prev) => {
-      const next = {
-        ...prev,
-        bankAccounts: [...(prev.bankAccounts ?? createDefaultBankAccounts()), newAccount],
-      };
-      saveLocalState(next);
-      return next;
-    });
-    showToast(`Linked ${input.bankName} ending •••• ${input.last4}.`);
-  };
-
   const handleRemoveBankAccount = (id: string) => {
     setState((prev) => {
       const current = prev.bankAccounts ?? createDefaultBankAccounts();
@@ -613,7 +593,6 @@ function AppShell() {
             initialTab={walletTab}
             onDepositCheckout={handleDepositCheckout}
             onWithdrawPayout={handleWithdrawPayout}
-            onAddBankAccount={handleAddBankAccount}
             onRemoveBankAccount={handleRemoveBankAccount}
             onSetDefaultBank={handleSetDefaultBank}
           />
