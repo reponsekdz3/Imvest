@@ -194,6 +194,12 @@ export function verifyStripeWebhookSignature(raw: Buffer, header: string, secret
     const actual = Buffer.from(s, 'hex'); return actual.length === expected.length && timingSafeEqual(actual, expected);
   });
 }
+export function validateBalancedJournal(lines: Array<{ side: 'debit' | 'credit'; amountMinor: number }>, expectedMinor?: number) {
+  if (lines.length < 2 || lines.some((line) => !Number.isSafeInteger(line.amountMinor) || line.amountMinor <= 0)) return false;
+  const debitTotal = lines.filter((line) => line.side === 'debit').reduce((sum, line) => sum + line.amountMinor, 0);
+  const creditTotal = lines.filter((line) => line.side === 'credit').reduce((sum, line) => sum + line.amountMinor, 0);
+  return debitTotal === creditTotal && (expectedMinor === undefined || debitTotal === expectedMinor);
+}
 const limitMap = new Map<string, { start: number; count: number }>();
 function rateAllowed(key: string, max: number) {
   const now = Date.now(); const old = limitMap.get(key);
@@ -235,6 +241,8 @@ async function postDepositJournal(uid: string, intentId: string, sessionId: stri
     { accountId: 'investor_' + sha(uid).slice(0, 32) + '_available_USD', side: 'credit', normalSide: 'credit', amountMinor: amount, ownerUid: uid },
   ];
   if (!validateBalancedJournal(lines, amount)) throw new Error('Journal is not balanced.');
+  const debit = lines.filter((line) => line.side === 'debit').reduce((sum, line) => sum + line.amountMinor, 0);
+  const credit = lines.filter((line) => line.side === 'credit').reduce((sum, line) => sum + line.amountMinor, 0);
   const wallet = await db.get('users', uid);
   if (!wallet) throw new Error('Investor wallet projection is missing.');
   const accounts = await Promise.all(lines.map((x) => db.get('ledgerAccounts', x.accountId)));
