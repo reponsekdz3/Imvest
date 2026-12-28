@@ -262,13 +262,8 @@ async function startServer() {
       latencyMs: macro.latencyMs,
       fxProvider: fx.provider,
       macroProvider: 'api.coingecko.com',
-      categoryMomentum: [
-        { category: 'electronics', demandIndex: 94.2, trendPct: 6.1, avgUtilizationPct: 95 },
-        { category: 'drilling', demandIndex: 91.8, trendPct: 4.4, avgUtilizationPct: 94 },
-        { category: 'vehicles', demandIndex: 88.5, trendPct: 3.1, avgUtilizationPct: 90 },
-        { category: 'energy', demandIndex: 92.6, trendPct: 3.8, avgUtilizationPct: 96 },
-        { category: 'industrial', demandIndex: 89.4, trendPct: 2.9, avgUtilizationPct: 92 },
-      ],
+      // No verified operator performance feed is configured yet.
+      categoryMomentum: [],
     });
   });
 
