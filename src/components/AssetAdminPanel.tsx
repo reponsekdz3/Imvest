@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AssetVerificationPanel } from './AssetVerificationPanel';
 import {
   ImagePlus, LoaderCircle, Pencil, Plus, Save,
   Search, ShieldCheck, Trash2, UploadCloud, X,
@@ -190,6 +191,8 @@ export function AssetAdminPanel({ assets, loading, onChanged }: AssetAdminPanelP
         </article>)}
       </div>
 
+      <AssetVerificationPanel assets={assets} />
+
       <form id="imvest-asset-editor" onSubmit={save} className="scroll-mt-24 space-y-4 rounded-xl border border-[#E8DCD4] bg-white p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3"><div><h3 className="font-display text-base font-bold text-[#28170F]">{editingId ? 'Edit asset listing' : 'Create new asset'}</h3><p className="mt-1 text-[11px] text-[#806A5E]">All price and rate fields are stored as integer minor units / basis points.</p></div>{editingId && <button type="button" onClick={reset} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8DCD4] text-[#806A5E]" aria-label="Cancel editing"><X className="h-4 w-4" /></button>}</div>
 
@@ -221,7 +224,7 @@ export function AssetAdminPanel({ assets, loading, onChanged }: AssetAdminPanelP
         {notice && <p role="status" className="rounded-lg border border-[#CDE9D8] bg-[#F0FAF4] px-3 py-2 text-xs text-[#176B42]">{notice}</p>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button type="button" onClick={reset} disabled={busy} className="min-h-10 rounded-lg border border-[#E8DCD4] px-4 text-xs font-bold text-[#6E625B]">Clear form</button><button type="submit" disabled={busy} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#8F2F12] px-5 text-xs font-bold text-white hover:bg-[#74250E] disabled:opacity-60">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{busy ? 'Saving asset…' : editingId ? 'Save changes' : 'Create asset'}</button></div>
       </form>
-      <p className="text-[10px] leading-relaxed text-[#927E72]">Only accounts carrying the Firebase custom claim <code>admin: true</code> can access this workspace or write asset records and images. Publishing a listing does not verify ownership, profitability, operator contracts or regulatory approval.</p>
+      <p className="text-[10px] leading-relaxed text-[#927E72]">Only accounts carrying the Firebase custom claim <code>admin: true</code> can access this workspace or write asset records and images. Publishing is blocked until the six-document due-diligence case is approved by two different administrators. Approval still does not replace legal title verification or regulatory authorization.</p>
     </section>
   );
 }

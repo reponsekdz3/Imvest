@@ -151,3 +151,46 @@ export function makeManagedAsset(input: {
     updatedAtMs: now,
   };
 }
+
+export type DiligenceEvidenceType =
+  | 'ownership'
+  | 'operator_agreement'
+  | 'insurance'
+  | 'valuation'
+  | 'financial_model'
+  | 'legal_review';
+
+export async function uploadDiligenceEvidence(
+  assetId: string,
+  type: DiligenceEvidenceType,
+  file: File,
+  onProgress: (percent: number) => void
+): Promise<{ storagePath: string; sha256: string }> {
+  assertAdmin();
+  const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+  if (!allowed.includes(file.type)) throw new Error('Due-diligence evidence must be a PDF, JPG, PNG or WebP file.');
+  if (file.size <= 0 || file.size > 20 * 1024 * 1024) throw new Error('Each evidence file must be between 1 byte and 20 MB.');
+  if (!globalThis.crypto?.subtle) throw new Error('Secure SHA-256 hashing is unavailable in this browser.');
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  const sha256 = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const extension = file.type === 'application/pdf' ? 'pdf' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+  const storagePath = 'private-diligence/' + safeAssetId(assetId) + '/' + type + '-' + globalThis.crypto.randomUUID() + '.' + extension;
+  const task = uploadBytesResumable(ref(storage, storagePath), file, {
+    contentType: file.type,
+    customMetadata: { sha256, evidenceType: type, uploadedBy: auth.currentUser?.uid ?? '' },
+  });
+  await new Promise<void>((resolve, reject) => {
+    task.on('state_changed',
+      (snapshot) => onProgress(Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100)),
+      reject,
+      () => resolve()
+    );
+  });
+  return { storagePath, sha256 };
+}
+
+export async function getDiligenceEvidenceUrl(storagePath: string): Promise<string> {
+  assertAdmin();
+  if (!storagePath.startsWith('private-diligence/')) throw new Error('Invalid private evidence path.');
+  return getDownloadURL(ref(storage, storagePath));
+}
