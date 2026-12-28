@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, CheckCircle2, ExternalLink, Fingerprint, Link2, LockKeyhole, ShieldAlert, ShieldCheck, Wallet } from 'lucide-react';
+import { Activity, CheckCircle2, ExternalLink, Fingerprint, Link2, LockKeyhole, RefreshCw, ShieldAlert, ShieldCheck, Wallet } from 'lucide-react';
 import type { CatalogAsset } from '../types';
 import { anchorAssetProof, connectProofWallet, fetchChainStatus, verifyAssetProof, type ChainStatus, type ConnectedProofWallet } from '../services/blockchainService';
 
@@ -7,6 +7,7 @@ export function BlockchainIntegrityPanel({ assets, isAdmin }: { assets: CatalogA
   const [status, setStatus] = useState<ChainStatus | null>(null);
   const [wallet, setWallet] = useState<ConnectedProofWallet | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [refreshingStatus, setRefreshingStatus] = useState(false);
   const [proofs, setProofs] = useState<Record<string, 'verified' | 'missing'>>({});
   const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
 
@@ -56,12 +57,15 @@ export function BlockchainIntegrityPanel({ assets, isAdmin }: { assets: CatalogA
   return <section className="overflow-hidden rounded-[24px] border border-[#E8DED7] bg-white shadow-[0_14px_40px_rgba(57,30,18,.05)]">
     <div className="flex flex-col gap-4 border-b border-[#F0E8E3] bg-[linear-gradient(115deg,#FFFAF6_0%,#FFFFFF_62%,#FFF2E9_100%)] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
       <div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#8F2F12] text-white"><Fingerprint className="h-5 w-5" /></span><div><p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-[#A35A3C]">Blockchain integrity layer</p><h2 className="mt-1 text-lg font-extrabold tracking-tight text-[#241810]">Verifiable asset records</h2><p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#806A5E]">SHA-256 fingerprints are anchored on-chain. This proves a record version existed; it does not prove legal ownership or financial performance.</p></div></div>
-      {status?.ready && <button type="button" onClick={() => void connect()} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#E2C8BA] bg-white px-3.5 text-xs font-bold text-[#77351D]"><Wallet className="h-4 w-4" />{wallet ? wallet.address.slice(0, 6) + '…' + wallet.address.slice(-4) : 'Connect proof wallet'}</button>}
+      <div className="flex shrink-0 flex-wrap gap-2">
+        <button type="button" onClick={() => { setRefreshingStatus(true); void fetchChainStatus(true).then(setStatus).finally(() => setRefreshingStatus(false)); }} disabled={refreshingStatus} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#E2C8BA] bg-white px-3.5 text-xs font-bold text-[#77351D] disabled:opacity-50"><RefreshCw className={"h-3.5 w-3.5 " + (refreshingStatus ? "animate-spin" : "")} />{refreshingStatus ? "Checking…" : "Refresh network"}</button>
+        {status?.ready && <button type="button" onClick={() => void connect()} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#E2C8BA] bg-white px-3.5 text-xs font-bold text-[#77351D]"><Wallet className="h-4 w-4" />{wallet ? wallet.address.slice(0, 6) + '…' + wallet.address.slice(-4) : 'Connect proof wallet'}</button>}
+      </div>
     </div>
     <div className="grid gap-3 p-5 sm:grid-cols-3 sm:p-6">
-      <div className="rounded-2xl border border-[#EFE6E0] bg-[#FFFCFA] p-4"><div className="flex items-center gap-2 text-[#8F2F12]"><Link2 className="h-4 w-4" /><span className="text-[11px] font-bold">Network</span></div><p className="mt-2 text-sm font-extrabold text-[#2A1C15]">{status?.networkName ?? 'Checking…'}</p><p className="mt-1 text-[10px] text-[#8C7B70]">Chain ID {status?.expectedChainId ?? '—'}</p></div>
+      <div className="rounded-2xl border border-[#EFE6E0] bg-[#FFFCFA] p-4"><div className="flex items-center gap-2 text-[#8F2F12]"><Link2 className="h-4 w-4" /><span className="text-[11px] font-bold">Network</span></div><p className="mt-2 text-sm font-extrabold text-[#2A1C15]">{status?.networkName ?? 'Checking…'}</p><p className="mt-1 text-[10px] text-[#8C7B70]">Expected {status?.expectedChainId ?? '—'} · Connected {status?.actualChainId ?? '—'}</p></div>
       <div className="rounded-2xl border border-[#EFE6E0] bg-[#FFFCFA] p-4"><div className="flex items-center gap-2 text-[#8F2F12]"><Activity className="h-4 w-4" /><span className="text-[11px] font-bold">Latest block</span></div><p className="mt-2 font-mono text-sm font-extrabold text-[#2A1C15]">{status?.blockNumber?.toLocaleString() ?? '—'}</p><p className="mt-1 text-[10px] text-[#8C7B70]">RPC-reported head block</p></div>
-      <div className="rounded-2xl border border-[#EFE6E0] bg-[#FFFCFA] p-4"><div className="flex items-center gap-2 text-[#8F2F12]"><ShieldCheck className="h-4 w-4" /><span className="text-[11px] font-bold">Registry status</span></div><p className="mt-2 text-sm font-extrabold text-[#2A1C15]">{status?.ready ? 'Contract detected' : status?.status === 'not_configured' ? 'Not deployed' : status?.status === 'unavailable' ? 'Unavailable' : 'Not ready'}</p><p className="mt-1 text-[10px] leading-relaxed text-[#8C7B70]">{status?.message ?? 'Checking network and bytecode…'}</p></div>
+      <div className="rounded-2xl border border-[#EFE6E0] bg-[#FFFCFA] p-4"><div className="flex items-center gap-2 text-[#8F2F12]"><ShieldCheck className="h-4 w-4" /><span className="text-[11px] font-bold">Registry status</span></div><p className="mt-2 text-sm font-extrabold text-[#2A1C15]">{status?.ready ? 'Contract detected' : status?.status === 'not_configured' ? 'Not deployed' : status?.status === 'unavailable' ? 'Unavailable' : 'Not ready'}</p><p className="mt-1 text-[10px] leading-relaxed text-[#8C7B70]">{status?.message ?? 'Checking network and bytecode…'}</p>{status?.contractAddress && <p className="mt-2 break-all font-mono text-[9px] text-[#9A897D]">{status.contractAddress}</p>}</div>
     </div>
     {!status?.ready ? <div className="mx-5 mb-5 flex items-start gap-3 rounded-2xl border border-[#F0D8C9] bg-[#FFFAF6] p-4 sm:mx-6 sm:mb-6"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#A84B27]" /><div><p className="text-xs font-bold text-[#71361D]">Blockchain proofs are not active yet</p><p className="mt-1 text-[11px] leading-relaxed text-[#856B5E]">Configure the server RPC and deploy the registry contract before any on-chain verification is claimed.</p></div></div> :
       <div className="border-t border-[#F0E8E3] px-5 py-5 sm:px-6">

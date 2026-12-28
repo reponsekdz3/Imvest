@@ -122,9 +122,9 @@ async function digestAsset(asset: CatalogAsset) {
   const proofId = await hash('imvest:asset:' + asset.id + ':' + recordHash);
   return { proofId, recordHash };
 }
-export async function fetchChainStatus(): Promise<ChainStatus> {
+export async function fetchChainStatus(forceRefresh = false): Promise<ChainStatus> {
   try {
-    const response = await fetch('/api/chain/status', { cache: 'no-store' });
+    const response = await fetch('/api/chain/status' + (forceRefresh ? '?refresh=1' : ''), { cache: 'no-store' });
     if (!response.ok) throw new Error('Chain status endpoint failed.');
     return await response.json() as ChainStatus;
   } catch {
