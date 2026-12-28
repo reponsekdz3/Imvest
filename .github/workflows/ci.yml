@@ -15,9 +15,9 @@ concurrency:
 
 jobs:
   validate:
-    name: Type check and production build
+    name: Type check, tests, and production build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -32,6 +32,9 @@ jobs:
 
       - name: Type check
         run: bun run lint
+
+      - name: Run investment calculation and validation tests
+        run: bun run test
 
       - name: Build production bundle
         run: bun run build
