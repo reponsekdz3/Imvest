@@ -64,7 +64,9 @@ class Firestore {
   }
   private base() { return 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(PROJECT) + '/databases/' + encodeURIComponent(DATABASE) + '/documents'; }
   private name(c: string, id: string) {
-    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(c) || !/^[a-zA-Z0-9_-]{1,160}$/.test(id)) throw new Error('Invalid Firestore path.');
+    const segments = c.split('/');
+    if (segments.length % 2 !== 1 || segments.some((part) => !/^[a-zA-Z0-9_-]{1,128}$/.test(part))
+      || !/^[a-zA-Z0-9_-]{1,160}$/.test(id)) throw new Error('Invalid Firestore path.');
     return 'projects/' + PROJECT + '/databases/' + DATABASE + '/documents/' + c + '/' + id;
   }
   async accessToken() {
@@ -247,10 +249,14 @@ async function postDepositJournal(uid: string, intentId: string, sessionId: stri
   const balance = Number(wallet.data.availableBalanceCents || 0) + amount;
   const deposited = Number(wallet.data.totalDepositedCents || 0) + amount;
   if (!Number.isSafeInteger(balance) || !Number.isSafeInteger(deposited)) throw new Error('Wallet projection overflow.');
+  writes.push(db.createWrite('users/' + uid + '/transactions', txId, {
+    id: txId, ownerId: uid, type: 'deposit', amountCents: amount, balanceAfterCents: balance,
+    referenceTitle: 'Account funding', investmentId: '', method: 'Stripe hosted checkout', createdAtMs: now,
+  }));
   writes.push({
     update: { name: 'projects/' + PROJECT + '/databases/' + DATABASE + '/documents/users/' + uid,
-      fields: encodeFields({ availableBalanceCents: balance, totalDepositedCents: deposited, updatedAtMs: now }) },
-    updateMask: { fieldPaths: ['availableBalanceCents', 'totalDepositedCents', 'updatedAtMs'] },
+      fields: encodeFields({ availableBalanceCents: balance, totalDepositedCents: deposited, updatedAtMs: now, ledgerProjectionVersion: 1 }) },
+    updateMask: { fieldPaths: ['availableBalanceCents', 'totalDepositedCents', 'updatedAtMs', 'ledgerProjectionVersion'] },
     currentDocument: { updateTime: wallet.updateTime },
   });
   await db.commit(writes);

@@ -7,6 +7,7 @@ import type {
   SystemHealthResponse,
 } from '../types';
 import { DEFAULT_FX_RATES } from '../utils/investmentMath';
+import { auth } from '../lib/firebase';
 
 export async function fetchFxRates(refresh = false): Promise<FxRatesResponse> {
   try {
@@ -118,9 +119,16 @@ export async function createDepositCheckout(params: {
   currency: CurrencyCode;
   method: string;
 }): Promise<CheckoutSessionResult> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in before starting a deposit.');
+  const token = await user.getIdToken();
   const res = await fetch('/api/payments/checkout', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + token,
+      'Idempotency-Key': crypto.randomUUID(),
+    },
     body: JSON.stringify(params),
   });
   const data = (await res.json()) as CheckoutSessionResult & { error?: string };
@@ -148,9 +156,12 @@ export async function createBankPayoutRequest(params: {
   accountType: 'checking' | 'savings';
   last4: string;
 }): Promise<PayoutApiResult> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in before requesting a payout.');
+  const token = await user.getIdToken();
   const res = await fetch('/api/payments/payout', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify(params),
   });
   const data = (await res.json()) as PayoutApiResult & { error?: string };

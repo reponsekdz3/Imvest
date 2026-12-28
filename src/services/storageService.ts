@@ -182,19 +182,35 @@ export async function loadOrCreateCloudState(
   // balances, positions and ledger rows. None were provider-verified.
   // Until a server-owned ledger can reconcile them, do not display those
   // historical client records as real investor money or contract positions.
+  const hasServerLedger = walletData.ledgerProjectionVersion === 1;
   const wallet: UserWallet = {
     uid,
     displayName: String(walletData.displayName ?? displayName),
-    availableBalanceCents: 0,
-    totalDepositedCents: 0,
-    totalWithdrawnCents: 0,
-    totalProfitSettledCents: 0,
+    availableBalanceCents: hasServerLedger ? Math.max(0, Number(walletData.availableBalanceCents || 0)) : 0,
+    totalDepositedCents: hasServerLedger ? Math.max(0, Number(walletData.totalDepositedCents || 0)) : 0,
+    totalWithdrawnCents: hasServerLedger ? Math.max(0, Number(walletData.totalWithdrawnCents || 0)) : 0,
+    totalProfitSettledCents: hasServerLedger ? Math.max(0, Number(walletData.totalProfitSettledCents || 0)) : 0,
     createdAtMs: Date.now(),
     updatedAtMs: Date.now(),
   };
 
   const investments: InvestmentPosition[] = [];
-  const transactions: LedgerTransaction[] = [];
+  let transactions: LedgerTransaction[] = [];
+  if (hasServerLedger) {
+    const transactionPath = `users/${uid}/transactions`;
+    try {
+      const transactionSnap = await getDocs(query(
+        collection(db, 'users', uid, 'transactions'),
+        where('ownerId', '==', uid),
+        limit(100)
+      ));
+      transactions = transactionSnap.docs
+        .map((item) => item.data() as LedgerTransaction)
+        .sort((a, b) => b.createdAtMs - a.createdAtMs);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, transactionPath);
+    }
+  }
 
   let watchlist: string[] = [];
   const watchPath = `users/${uid}/watchlist`;
