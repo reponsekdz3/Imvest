@@ -61,6 +61,12 @@ The investment-math tests use explicit fixtures and assert that new accounts sta
 
 ## Financial safety status
 
+The server now includes a Firestore REST-backed double-entry journal, atomic idempotency records, Stripe Checkout creation, and a raw-body signature-verified Stripe webhook that credits the ledger and wallet projection only after a confirmed paid event. A normalized, timestamped HMAC-signed KYC/AML provider webhook writes server-owned compliance profiles and derives jurisdiction eligibility from the configured country allowlist. Deposits remain fail-closed until provider, compliance, custody, legal, audit and operator launch gates all pass. Payouts and investment execution remain disabled because their provider and settlement lifecycles are not yet integrated.
+
+Asset publication now requires a server-owned due-diligence case with six private evidence files, Storage object metadata checks and matching SHA-256 metadata. Two distinct administrators must independently approve the review checklist before Firestore rules permit publication. This verifies document integrity and reviewer separation, not the truth of ownership claims or legal title.
+
+
+
 **Imvest is not currently production-ready for real-money investment or payouts.** The app uses Firebase Authentication and Firestore for account/profile and saved-item workspace data, but does not yet have a server-authoritative financial ledger. The administrator AI review endpoint also requires a verified Firebase email, an administrator claim, and a recent authentication session. Financial Firestore writes from browser clients are denied by the current rules.
 
 Deposit and payout endpoints return HTTP 503 until authenticated server-side payment intents, signed provider webhooks, immutable ledger posting, beneficiary verification, and reconciliation are implemented. A checkout redirect or browser success URL is not proof of payment. Adding a payment key alone must not enable money flows.

@@ -1,6 +1,30 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    match /private-diligence/{assetId}/{fileName} {
+      // Ownership, operator, insurance, valuation, financial and legal evidence is private.
+      allow read: if request.auth != null && request.auth.token.admin == true;
+      allow create, update: if request.auth != null
+        && request.auth.token.admin == true
+        && request.resource.size > 0
+        && request.resource.size <= 20 * 1024 * 1024
+        && request.resource.contentType.matches('(application/pdf|image/(jpeg|png|webp))')
+        && request.resource.metadata.sha256 is string
+        && request.resource.metadata.sha256.matches('^[a-fA-F0-9]{64}
+      // Asset cover images are public marketplace media; uploads and changes are admin-only.
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.token.admin == true
+        && request.resource.size > 0
+        && request.resource.size <= 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|avif)');
+      allow delete: if request.auth != null && request.auth.token.admin == true;
+    }
+  }
+});
+      allow delete: if request.auth != null && request.auth.token.admin == true;
+    }
+
     match /assets/{assetId}/{fileName} {
       // Asset cover images are public marketplace media; uploads and changes are admin-only.
       allow read: if true;

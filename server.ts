@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { registerRawFinancialWebhooks, registerFinancialRoutes } from './server/financial';
 
 dotenv.config();
 
@@ -382,7 +383,9 @@ async function startServer() {
     }
     next();
   });
+  registerRawFinancialWebhooks(app);
   app.use(express.json({ limit: '64kb' }));
+  registerFinancialRoutes(app);
 
 
   app.get('/api/chain/status', async (req, res) => {
@@ -535,37 +538,6 @@ async function startServer() {
       macroProvider: 'api.coingecko.com',
       // No verified operator performance feed is configured yet.
       categoryMomentum: [],
-    });
-  });
-
-  app.get('/api/payments/status', (_req, res) => {
-    res.json({
-      mode: 'disabled',
-      provider: 'Payments unavailable — verified provider onboarding required',
-      supportsHostedCheckout: false,
-      supportedCurrencies: SUPPORTED_CURRENCIES,
-      depositMethods: [],
-      payoutRail: 'Unavailable until provider beneficiary verification and payout reconciliation are enabled',
-    });
-  });
-
-  app.post('/api/payments/checkout', (_req, res) => {
-    // Fail closed. No authenticated financial intent, payment-provider
-    // verification webhook, idempotent server ledger, or custody account
-    // is configured in this deployment. Browser redirects cannot credit funds.
-    res.status(503).json({
-      error: 'Deposits are not available yet. No charge was made and no wallet balance was changed.',
-      code: 'PAYMENTS_NOT_READY',
-    });
-  });
-
-  app.post('/api/payments/payout', (_req, res) => {
-    // A bank name and masked account digits are not a verified beneficiary.
-    // Do not reserve, debit, or report a transfer until the payout provider
-    // confirms ownership and transfer completion to the server.
-    res.status(503).json({
-      error: 'Withdrawals are not available yet. No payout was sent and no wallet balance was changed.',
-      code: 'PAYOUTS_NOT_READY',
     });
   });
 

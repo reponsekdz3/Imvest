@@ -46,3 +46,15 @@ Imvest should distinguish the physical asset, the operating contract, and the in
 ## Honest status
 
 The changes in this branch do not claim that live payments, custody, investment execution, or payouts are production-ready. The payment routes intentionally refuse transactions until the missing financial controls exist. The current marketplace catalogue, price-history charts, utilization values and projected rates are illustrative examples, not verified investment products, current valuations, real operator performance or realized investor returns. New accounts begin with zero balances and no seeded positions.
+
+
+## Implemented backend foundation (not a production launch certification)
+
+- Server-side Firestore REST access uses a service-account JWT exchange. Never expose the service-account JSON to the browser or commit it.
+- Journal postings use integer USD minor units, equal debit/credit totals, append-only transaction/entry records, create-only idempotency keys, account update-time preconditions, and an atomic wallet projection update.
+- Stripe Checkout is gated by explicit operator launch switches, legal/custody/audit references, a verified per-user KYC/AML profile and an allowed jurisdiction. A payment is credited only after validating the timestamped Stripe signature over the exact raw webhook body and matching the server-created intent.
+- Compliance provider events use a timestamped HMAC-signed normalized webhook contract. The contracted KYC/AML vendor still needs an adapter that maps its authenticated screening results into this contract.
+- Private due-diligence evidence is admin-only in Storage. The backend checks object existence, type, size and SHA-256 custom metadata. Two distinct admins must approve the checklist before publication.
+- Payouts and investment execution remain disabled pending provider integrations, beneficiary verification, reserve/settlement logic, reconciliation and separate release testing.
+
+Set the additional server secrets listed in .env.example. Launch switches and evidence-reference strings are operator-controlled gates, not proof that a regulator, custodian or auditor has approved the business.
