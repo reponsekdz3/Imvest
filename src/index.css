@@ -8,9 +8,9 @@
   --color-accent-hover: #9A3412;
   --color-accent-deep: #7C2D12;
   --color-accent-soft: #FFF7ED;
-  --color-canvas: #F6F6F7;
-  --color-ink: #111317;
-  --color-border-subtle: #E4E4E7;
+  --color-canvas: #090909;
+  --color-ink: #F5F5F5;
+  --color-border-subtle: #292524;
 }
 
 @layer base {
@@ -42,4 +42,21 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+
+/* Imvest dark trading workspace */
+@layer base {
+  html, body, #root { min-height: 100%; background: #090909; color: #f5f5f5; }
+  body { background-image: radial-gradient(ellipse at 50% -18%, rgba(234,88,12,.13), transparent 42%); }
+  ::selection { background: rgba(234,88,12,.35); color: #fff; }
+}
+@layer utilities {
+  [class~="bg-white"], [class*="bg-white/"] { background-color: #151515 !important; }
+  [class*="bg-[#F6F6F7]"], [class*="bg-[#F4F4F5]"] { background-color: #101010 !important; }
+  [class*="text-[#111317]"], [class*="text-[#27272A]"] { color: #f5f5f5 !important; }
+  [class*="text-[#52525B]"], [class*="text-[#71717A]"] { color: #a1a1aa !important; }
+  [class*="border-[#E4E4E7]"], [class*="border-[#D4D4D8]"] { border-color: #292524 !important; }
+  [class*="hover:bg-[#F4F4F5]"]:hover { background-color: #26201d !important; }
+  [class*="shadow-xs"] { box-shadow: 0 8px 24px rgba(0,0,0,.28) !important; }
 }
