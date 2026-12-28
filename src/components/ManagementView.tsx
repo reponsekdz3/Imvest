@@ -336,11 +336,6 @@ export function ManagementView({
             </div>
           </div>
 
-          {pulse.categoryMomentum.length === 0 ? (
-            <div className="flex min-h-[220px] items-center justify-center rounded-xl border border-dashed border-[#E9D8CE] bg-[#FFFAF7] px-5 text-center text-xs leading-relaxed text-[#806A5E]">
-              No verified asset-operator demand or utilization feed is connected. Sector performance is intentionally not estimated from sample catalogue entries.
-            </div>
-          ) : (
           <div className="h-[220px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={simCurve} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -405,6 +400,11 @@ export function ManagementView({
             </p>
           </div>
 
+          {pulse.categoryMomentum.length === 0 ? (
+            <div className="flex min-h-[220px] items-center justify-center rounded-xl border border-dashed border-[#E9D8CE] bg-[#FFFAF7] px-5 text-center text-xs leading-relaxed text-[#806A5E]">
+              No verified asset-operator demand or utilization feed is connected. Sector performance is intentionally not estimated from sample catalogue entries.
+            </div>
+          ) : (
           <div className="h-[220px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={momentumData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
@@ -427,6 +427,7 @@ export function ManagementView({
               </BarChart>
             </ResponsiveContainer>
           </div>
+          )}
           )}
 
           <div className="divide-y divide-[#ECECEE] text-xs mt-auto">
