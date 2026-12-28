@@ -230,10 +230,10 @@ export function ManagementView({
         <div className="p-5 border-b sm:border-b-0 sm:border-r border-[#E4E4E7]">
           <p className="text-xs font-medium text-[#52525B] mb-1">Payment Gateway</p>
           <p className="font-mono text-base font-semibold text-[#111317]">
-            {paymentStatus.mode === 'live' ? 'Stripe Live' : 'Sandbox Test Mode'}
+            {paymentStatus.mode === 'live' ? 'Provider connected' : 'Disabled — onboarding required'}
           </p>
           <p className="text-[11px] text-[#71717A] mt-1">
-            {paymentStatus.supportedCurrencies.length} currencies enabled
+            {paymentStatus.supportedCurrencies.length} display currencies · payments disabled
           </p>
         </div>
         <div className="p-5">
