@@ -1,6 +1,6 @@
 export type AssetCategory = 'electronics' | 'drilling' | 'vehicles' | 'energy' | 'industrial';
 
-export type CycleMode = 'standard' | 'express_demo';
+export type CycleMode = 'standard';
 
 export type PositionStatus = 'active' | 'settled';
 
