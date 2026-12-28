@@ -177,7 +177,9 @@ async function auth(req: Request, admin = false) {
   const h = req.header('authorization') || '';
   if (!h.startsWith('Bearer ')) return null;
   const c = await verifyToken(h.slice(7));
-  return c && (!admin || c.admin === true) ? c : null;
+  const firebaseClaims = obj(c?.firebase);
+  const hasSecondFactor = typeof firebaseClaims.sign_in_second_factor === 'string' && firebaseClaims.sign_in_second_factor.length > 0;
+  return c && (!admin || (c.admin === true && hasSecondFactor)) ? c : null;
 }
 export function verifyProviderWebhookSignature(raw: Buffer, signature: string, timestamp: string, secret: string, nowMs = Date.now()) {
   const t = Number(timestamp);
@@ -217,6 +219,8 @@ function launchBlockers() {
   if (process.env.IMVEST_FINANCIAL_LAUNCH_APPROVED !== 'true') out.push('Financial launch approval switch is disabled.');
   if (!process.env.IMVEST_RECONCILIATION_CONTROL_REFERENCE) out.push('Provider-to-ledger reconciliation control is not recorded.');
   if (!process.env.IMVEST_REFUND_DISPUTE_CONTROL_REFERENCE) out.push('Refund and dispute handling control is not recorded.');
+  out.push('Distributed rate limiting is not integrated; the in-process limiter is not sufficient for a multi-instance production deployment.');
+  if (process.env.NODE_ENV === 'production' && !process.env.STRIPE_SECRET_KEY?.startsWith('sk_live_')) out.push('Production Stripe live-mode credentials are not configured.');
   out.push('Payout execution is not implemented; deposits remain locked to prevent stranded investor funds.');
   out.push('Investment allocation and settlement are not implemented; wallet funding cannot be treated as an investable balance.');
   out.push('Refund, dispute and chargeback reversal posting is not implemented.');
@@ -311,6 +315,7 @@ async function processStripe(raw: Buffer, signature: string) {
   if (event.type !== 'checkout.session.completed') return;
   const session = obj(obj(event.data).object);
   if (session.payment_status !== 'paid' || typeof session.amount_total !== 'number' || !Number.isSafeInteger(session.amount_total)) throw new Error('Checkout is not confirmed paid.');
+  if (process.env.NODE_ENV === 'production' && session.livemode !== true) throw new Error('A test-mode Stripe event cannot post to the production ledger.');
   const metadata = obj(session.metadata);
   const uid = clean(metadata.imvestUid, 128); const intentId = clean(metadata.imvestIntentId, 64);
   if (!uid || !intentId || clean(session.currency, 8).toUpperCase() !== 'USD') throw new Error('Payment metadata mismatch.');
@@ -398,7 +403,9 @@ export function registerFinancialRoutes(app: Express) {
         'Production blockchain deployment and independent contract audit remain external requirements.'] });
   });
   app.get('/api/admin/security/events', async (req, res) => {
-    if (!(await auth(req, true))) { res.status(403).json({ error: 'Administrator authentication required.' }); return; }
+    const admin = await auth(req, true);
+    if (!admin) { res.status(403).json({ error: 'Administrator authentication with MFA is required.' }); return; }
+    if (!rateAllowed('audit:' + admin.sub, 10)) { res.status(429).json({ error: 'Audit stream rate limit reached.' }); return; }
     try {
       const events = await db.recent('securityAuditEvents', 100);
       res.setHeader('Cache-Control', 'no-store');
@@ -407,10 +414,11 @@ export function registerFinancialRoutes(app: Express) {
   });
   app.get('/api/admin/payments/reconciliation', async (req, res) => {
     const c = await auth(req, true);
-    if (!c) { res.status(403).json({ error: 'Administrator authentication required.' }); return; }
+    if (!c) { res.status(403).json({ error: 'Administrator authentication with MFA is required.' }); return; }
+    if (!rateAllowed('reconciliation:' + c.sub, 2)) { res.status(429).json({ error: 'Reconciliation rate limit reached.' }); return; }
     if (!db.configured() || !process.env.STRIPE_SECRET_KEY) { res.status(503).json({ error: 'Reconciliation dependencies are not configured.' }); return; }
     try {
-      const intents = await db.recent('paymentIntents', 100);
+      const intents = await db.recent('paymentIntents', 25);
       const checked: Obj[] = []; const exceptions: Obj[] = [];
       for (const intent of intents) {
         const intentId = clean(intent.intentId, 64);
@@ -429,12 +437,12 @@ export function registerFinancialRoutes(app: Express) {
       }
       await db.create('securityAuditEvents', sha(randomUUID()), {
         action: 'payments.reconciliation.executed', actorUid: c.sub, resourceType: 'payment_intents',
-        resourceId: 'recent-100', outcome: exceptions.length ? 'exception' : 'success',
+        resourceId: 'recent-25', outcome: exceptions.length ? 'exception' : 'success',
         metadata: { checked: checked.length, exceptionCount: exceptions.length }, createdAtMs: Date.now(),
       });
       res.setHeader('Cache-Control', 'no-store');
       res.json({ checked: checked.length, exceptionCount: exceptions.length, exceptions, checkedAtMs: Date.now(),
-        note: 'Read-only reconciliation report. Exceptions require manual investigation; this endpoint never changes balances.' });
+        note: 'Read-only reconciliation report for the most recent 25 intents. Exceptions require manual investigation; this endpoint never changes balances.' });
     } catch (e) {
       console.error(JSON.stringify({ level: 'error', event: 'payment_reconciliation_failed', actorUid: c.sub, reason: e instanceof Error ? e.message : 'unknown' }));
       res.status(503).json({ error: 'Provider reconciliation could not be completed.' });
@@ -461,6 +469,7 @@ export function registerFinancialRoutes(app: Express) {
   app.post('/api/payments/checkout', async (req, res) => {
     const c = await auth(req);
     if (!c) { res.status(401).json({ error: 'Verified sign-in required.' }); return; }
+    if (Math.floor(Date.now() / 1000) - c.auth_time > 600) { res.status(401).json({ error: 'Re-authenticate with MFA immediately before a financial action.' }); return; }
     if (!rateAllowed('checkout:' + c.sub, 4)) { res.status(429).json({ error: 'Checkout rate limit reached.' }); return; }
     const blockers = launchBlockers();
     if (blockers.length) { res.status(503).json({ error: 'Deposits are locked until every launch gate passes. No charge or balance change occurred.', code: 'FINANCIAL_LAUNCH_BLOCKED' }); return; }

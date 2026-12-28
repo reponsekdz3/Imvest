@@ -58,3 +58,10 @@ Two distinct administrator accounts, neither the submitter, must independently r
 - GET /api/compliance/status (investor bearer token) returns only the authenticated investor's status.
 
 For a suspected compromise, immediately disable both deposit launch flags, disable provider-side webhooks, revoke/rotate provider credentials and service-account keys, preserve provider event IDs and audit logs, and reconcile the entire affected period before re-enabling. Enable Firestore backups/PITR and test restoration in a separate environment. Configure external alerting and retention in the hosting provider; the application cannot provision those services on its own.
+
+
+## Additional hard security gates
+
+- Financial administrator endpoints require a verified Firebase ID token, the server-issued admin claim, a recent authentication session and a Firebase MFA second-factor claim.
+- Checkout requires recent re-authentication (10 minutes) and production webhook events must be Stripe live mode.
+- The in-process rate limiter is only a local defense. A distributed rate limiter/API gateway is still required; the financial launch gate deliberately remains blocked until one is integrated.
