@@ -100,7 +100,7 @@
         },
         "cycleMode": {
           "type": "string",
-          "enum": ["standard", "express_demo"]
+          "enum": ["standard"]
         },
         "startedAtMs": {
           "type": "number"
