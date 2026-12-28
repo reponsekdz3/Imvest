@@ -323,13 +323,13 @@ export function ManagementView({
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-[#52525B]">Compounded Value</p>
+              <p className="text-[11px] text-[#52525B]">Hypothetical Value</p>
               <p className="font-mono text-sm font-semibold text-[#C2410C] tabular-nums mt-0.5">
                 {formatCurrency((simFinal?.compoundedDollars ?? 0) * 100, false, currency, rates)}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-[#52525B]">Reinvest Advantage</p>
+              <p className="text-[11px] text-[#52525B]">Scenario Difference</p>
               <p className="font-mono text-sm font-semibold text-[#111317] tabular-nums mt-0.5">
                 +{formatCurrency(compoundBonusDollars * 100, false, currency, rates)}
               </p>
@@ -378,7 +378,7 @@ export function ManagementView({
                 <Area
                   type="monotone"
                   dataKey="linearDollars"
-                  stroke="#27272A"
+                  stroke="#74250E"
                   strokeWidth={1.6}
                   strokeDasharray="4 4"
                   fill="none"
@@ -423,7 +423,7 @@ export function ManagementView({
                 />
                 <Tooltip />
                 <Bar dataKey="utilization" name="Utilization %" fill="#C2410C" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                <Bar dataKey="demand" name="Demand Index" fill="#18181B" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="demand" name="Demand Index" fill="#74250E" radius={[4, 4, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           </div>
