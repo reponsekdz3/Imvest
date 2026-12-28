@@ -128,6 +128,10 @@ export function WalletView({
 
   const handleDepositSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!paymentStatus.supportsHostedCheckout || paymentStatus.mode !== 'live') {
+      setDepositError('Deposits are not enabled yet. Secure provider onboarding, authenticated payment intents, and verified webhooks are still required.');
+      return;
+    }
     const result = validateDepositInput(depositAmount);
     if (!result.valid || !result.amountCents) {
       setDepositError(result.error ?? 'Enter a valid deposit amount.');
@@ -149,6 +153,10 @@ export function WalletView({
 
   const handleWithdrawSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (paymentStatus.mode !== 'live') {
+      setWithdrawError('Withdrawals are not enabled yet. Beneficiary verification and real transfer reconciliation are required.');
+      return;
+    }
     const result = validateWithdrawalInput(
       withdrawAmount,
       wallet.availableBalanceCents
@@ -177,6 +185,10 @@ export function WalletView({
 
   const handleAddBankSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (paymentStatus.mode !== 'live') {
+      setBankFormError('Bank accounts can only be linked through the approved payment provider.');
+      return;
+    }
     const result = validateBankAccountInput(bankName, accountHolder, last4);
     if (!result.valid || !result.last4) {
       setBankFormError(result.error ?? 'Check bank account details.');
@@ -202,12 +214,12 @@ export function WalletView({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `meridian-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `imvest-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
 
-  const isLiveGateway = paymentStatus.mode === 'live';
+  const isLiveGateway = paymentStatus.mode === 'live' && paymentStatus.supportsHostedCheckout;
 
   return (
     <div className="space-y-8">
@@ -217,14 +229,14 @@ export function WalletView({
             Wallet, Gateway &amp; Bank Payouts
           </h1>
           <p className="text-sm text-[#52525B] mt-1.5">
-            Fund your balance via hosted checkout, route matured profits to connected banks, and audit every transaction.
+            Review account activity and payout records. Funding and withdrawals remain locked until regulated payment rails are verified.
           </p>
         </div>
 
         <div className="flex items-center gap-2 text-xs text-[#27272A] bg-white border border-[#E4E4E7] rounded-lg px-3.5 py-2 self-start sm:self-auto shrink-0">
           <Lock className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
           <span className="font-medium">
-            {isLiveGateway ? 'Stripe Checkout (Live)' : 'Meridian Sandbox Gateway · Test Mode'}
+            {isLiveGateway ? 'Verified payment provider active' : 'Payment services not yet enabled'}
           </span>
         </div>
       </div>
@@ -252,7 +264,7 @@ export function WalletView({
             {formatCurrency(wallet.totalDepositedCents, true, currency, rates)}
           </p>
           <p className="text-[11px] text-[#71717A] mt-1">
-            $0.00 gateway fee in sandbox
+            Fees will be shown before a provider-authorized transaction
           </p>
         </div>
         <div className="p-5 sm:p-6 border-b sm:border-b-0 sm:border-r border-[#E4E4E7]">
@@ -395,6 +407,16 @@ export function WalletView({
                     );
                   })}
                 </div>
+                {paymentStatus.depositMethods.length === 0 && (
+                  <div className="rounded-xl border border-[#F0D9CD] bg-[#FFF7F2] p-4">
+                    <p className="flex items-center gap-2 text-sm font-bold text-[#74250E]">
+                      <Lock className="h-4 w-4" /> Deposits are temporarily unavailable
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#805E4D]">
+                      Imvest has not connected an approved payment account or verified settlement webhook. No card, mobile-money, or bank transfer is being accepted here.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="rounded-lg bg-[#F6F6F7] border border-[#F4F4F5] p-3.5 text-xs text-[#3F3F46] space-y-1.5">
@@ -411,8 +433,8 @@ export function WalletView({
                 </div>
                 <p className="pt-1.5 border-t border-[#E4E4E7] leading-relaxed text-[#52525B]">
                   {isLiveGateway
-                    ? 'You will be redirected to Stripe’s encrypted hosted checkout page to authorize funds.'
-                    : 'Sandbox mode is active because no live STRIPE_SECRET_KEY is configured on the server. Deposits immediately credit your simulated balance.'}
+                    ? 'You will be redirected to the provider’s hosted, encrypted checkout. Wallet credit will occur only after server verification.'
+                    : 'No funds are accepted in this environment. A return URL or browser action can never credit your wallet.'}
                 </p>
               </div>
 
@@ -428,7 +450,7 @@ export function WalletView({
               <div className="mt-auto pt-1">
                 <button
                   type="submit"
-                  disabled={depositBusy}
+                  disabled={depositBusy || !isLiveGateway}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-medium text-white bg-[#C2410C] hover:bg-[#9A3412] disabled:opacity-60 rounded-lg transition-colors cursor-pointer min-h-[44px]"
                 >
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
@@ -436,7 +458,7 @@ export function WalletView({
                     ? 'Initializing Checkout...'
                     : isLiveGateway
                     ? 'Proceed to Secure Checkout'
-                    : 'Complete Sandbox Deposit'}
+                    : 'Deposits unavailable'}
                 </button>
               </div>
             </form>
@@ -524,7 +546,7 @@ export function WalletView({
               <div className="rounded-lg bg-[#F6F6F7] border border-[#F4F4F5] p-3.5 text-xs text-[#52525B] space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span>Settlement rail</span>
-                  <span className="font-medium text-[#111317]">{paymentStatus.payoutRail}</span>
+                  <span className="font-medium text-[#8F2F12] text-right">{paymentStatus.payoutRail}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span>Estimated arrival</span>
@@ -548,10 +570,10 @@ export function WalletView({
               <div className="mt-auto pt-1">
                 <button
                   type="submit"
-                  disabled={withdrawBusy || !activeBank}
+                  disabled={withdrawBusy || !activeBank || !isLiveGateway}
                   className="w-full sm:w-auto px-6 py-2.5 text-sm font-medium text-white bg-[#111317] hover:bg-[#C2410C] disabled:opacity-50 rounded-lg transition-colors cursor-pointer min-h-[44px]"
                 >
-                  {withdrawBusy ? 'Submitting Payout...' : 'Request Bank Payout'}
+                  {withdrawBusy ? 'Submitting Payout...' : isLiveGateway ? 'Request Bank Payout' : 'Payouts unavailable'}
                 </button>
               </div>
             </form>
@@ -566,11 +588,12 @@ export function WalletView({
                 Connected Bank Accounts
               </h2>
               <p className="text-xs text-[#52525B] mt-1">
-                Masked destinations only for profit payouts
+                Bank details appear here only after provider-side beneficiary verification.
               </p>
             </div>
             <button
               type="button"
+              disabled={!isLiveGateway}
               onClick={() => {
                 setShowAddBank((v) => !v);
                 setBankFormError(null);
@@ -578,11 +601,11 @@ export function WalletView({
               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#C2410C] border border-[#D4D4D8] hover:bg-[#F6F6F7] rounded-lg transition-colors cursor-pointer shrink-0 min-h-[34px]"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              {showAddBank ? 'Cancel' : 'Add Bank'}
+              {showAddBank ? 'Cancel' : 'Provider setup pending'}
             </button>
           </div>
 
-          {showAddBank && (
+          {showAddBank && isLiveGateway && (
             <form
               onSubmit={handleAddBankSubmit}
               className="p-4 rounded-lg bg-[#F6F6F7] border border-[#E4E4E7] space-y-3"
@@ -706,13 +729,13 @@ export function WalletView({
             )}
           </div>
 
-          <div className="rounded-lg bg-[#F6F6F7] border border-[#F4F4F5] p-3.5 text-xs text-[#52525B] space-y-1.5">
-            <p className="font-medium text-[#111317] flex items-center gap-1.5">
+          <div className="rounded-lg bg-[#FFF7F2] border border-[#F0D9CD] p-3.5 text-xs text-[#805E4D] space-y-1.5">
+            <p className="font-medium text-[#74250E] flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
               Payout Destination Security
             </p>
             <p className="leading-relaxed">
-              Only institution name, holder label, account type, and the last 4 digits are stored here. Never submit full routing or account numbers.
+              Stored labels are not bank verification. When enabled, the payment provider must verify the beneficiary before any profit payout is requested.
             </p>
           </div>
 
