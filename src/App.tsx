@@ -52,6 +52,7 @@ import {
   createDefaultManagementSettings,
   formatCurrency,
   getPositionProgress,
+  makeSafeId,
   summarizePortfolio,
 } from './utils/investmentMath';
 
