@@ -33,18 +33,18 @@ Copy `.env.example` to `.env` and configure only server-side secrets in the depl
 ## Product areas
 
 - Overview: portfolio snapshot, maturity monitoring, market indicators.
-- Marketplace: category filters, search, sorting, comparison, asset details, projected terms.
+- Marketplace: category filters, search, sorting, comparison, asset details, and clearly marked illustrative terms. The current catalogue is not live verified inventory.
 - Portfolio: active and matured positions.
 - Wallet: deposit and payout interface (financial routes currently fail closed).
 - Management: watchlists, alerts, and settings.
 
 ## Financial safety status
 
-**Imvest is not currently production-ready for real-money investment or payouts.** Current portfolio and investment workflows include browser-side state and Firebase client-side writes. These are not suitable as the authoritative ledger for real funds.
+**Imvest is not currently production-ready for real-money investment or payouts.** The app uses Firebase Authentication and Firestore for account/profile and saved-item workspace data, but does not yet have a server-authoritative financial ledger. Financial Firestore writes from browser clients are denied by the current rules.
 
-Deposit and payout endpoints have been deliberately disabled until authenticated server-side payment intents, verified provider webhooks, immutable ledger posting, beneficiary verification, and reconciliation are implemented. A checkout redirect or browser success URL is not proof of payment. Do not re-enable live money flows by simply adding a Stripe key.
+Deposit and payout endpoints return HTTP 503 until authenticated server-side payment intents, signed provider webhooks, immutable ledger posting, beneficiary verification, and reconciliation are implemented. A checkout redirect or browser success URL is not proof of payment. Adding a payment key alone must not enable money flows.
 
-Read [PRODUCTION_FINANCIAL_SECURITY.md](./PRODUCTION_FINANCIAL_SECURITY.md) for the release blockers, required architecture, and staged delivery plan.
+The sample catalogue, sample price histories, estimated target rates, and prior demo balances are not verified offerings or investor performance. New accounts start with a zero balance and no sample positions. Read [PRODUCTION_FINANCIAL_SECURITY.md](./PRODUCTION_FINANCIAL_SECURITY.md) for the release blockers, required architecture, and staged delivery plan.
 
 ## Financial product principles
 
@@ -56,4 +56,4 @@ Read [PRODUCTION_FINANCIAL_SECURITY.md](./PRODUCTION_FINANCIAL_SECURITY.md) for 
 
 ## Design direction
 
-Imvest uses a dark-first interface with warm orange accents, high-contrast typography, dense but readable financial data, and responsive desktop/mobile navigation.
+Imvest uses a light, warm-neutral interface with dark-orange accents, Manrope and DM Sans typography, responsive desktop navigation, and a compact mobile bottom dock.
