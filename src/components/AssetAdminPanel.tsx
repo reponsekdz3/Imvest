@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Archive, CheckCircle2, ImagePlus, LoaderCircle, Pencil, Plus, Save,
+  ImagePlus, LoaderCircle, Pencil, Plus, Save,
   Search, ShieldCheck, Trash2, UploadCloud, X,
 } from 'lucide-react';
 import { auth } from '../lib/firebase';
