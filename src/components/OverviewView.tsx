@@ -46,7 +46,6 @@ interface OverviewViewProps {
   nowMs: number;
   onNavigate: (view: AppView) => void;
   onSelectAsset: (asset: CatalogAsset) => void;
-  onClaimPosition: (positionId: string) => void;
   onOpenDeposit: () => void;
 }
 
@@ -67,9 +66,10 @@ export function OverviewView({
   nowMs,
   onNavigate,
   onSelectAsset,
-  onClaimPosition,
   onOpenDeposit,
 }: OverviewViewProps) {
+  void activePositions;
+  void maturedPositions;
   const upcomingMaturities = activePositions
     .map((pos) => ({ pos, progress: getPositionProgress(pos, nowMs) }))
     .filter((item) => !item.progress.isMatured)
@@ -204,8 +204,7 @@ export function OverviewView({
             onClick={onOpenDeposit}
             className="text-xs font-medium text-[#C2410C] hover:text-[#9A3412] mt-1.5 inline-flex items-center gap-1 cursor-pointer"
           >
-            Deposit via gateway
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            Payment setup pending
           </button>
         </div>
 
