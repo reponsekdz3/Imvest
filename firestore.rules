@@ -164,10 +164,9 @@ service cloud.firestore {
 
       match /ledgerTransactions/{transactionId} {
         allow get: if isValidId(userId) && isValidId(transactionId) && isOwner(userId)
-          && resource.data.ownerId == request.auth.uid && resource.data.ledgerSource == 'server';
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid
-          && resource.data.ledgerSource == 'server';
-        // Only the server-authoritative ledger may create financial activity.
+          && resource.data.ownerId == request.auth.uid;
+        // This dedicated subcollection has no legacy client-written records; only trusted server code can create rows.
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create, update, delete: if false;
       }
 
