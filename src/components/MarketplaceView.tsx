@@ -481,7 +481,7 @@ export function MarketplaceView({
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#B45309] tabular-nums shrink-0">
                       <Clock className="w-3 h-3" aria-hidden="true" />
-                      {formatCountdown(offeringRemaining)}
+                      {asset.termDays}d term
                     </span>
                   </div>
 
