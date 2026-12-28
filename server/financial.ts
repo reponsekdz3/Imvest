@@ -47,17 +47,20 @@ function decodeFields(v: Obj): Obj {
   return out;
 }
 
+type ServiceAccount = { client_email: string; private_key: string; token_uri?: string; project_id?: string };
 class Firestore {
-  private account: { client_email: string; private_key: string; token_uri?: string; project_id?: string } | null = null;
+  private account: ServiceAccount | null = null;
   private token: { value: string; expires: number } | null = null;
   configured() { return Boolean(PROJECT && process.env.FIREBASE_SERVICE_ACCOUNT_JSON && DATABASE); }
-  private getAccount() {
+  private getAccount(): ServiceAccount {
     if (this.account) return this.account;
-    try { this.account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '') as typeof this.account; }
+    let parsed: ServiceAccount;
+    try { parsed = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '') as ServiceAccount; }
     catch { throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is invalid.'); }
-    if (!this.account?.client_email || !this.account.private_key?.includes('PRIVATE KEY')) throw new Error('Firebase service account is incomplete.');
-    if (this.account.project_id && this.account.project_id !== PROJECT) throw new Error('Firebase service account project mismatch.');
-    return this.account;
+    if (!parsed.client_email || !parsed.private_key || !parsed.private_key.includes('PRIVATE KEY')) throw new Error('Firebase service account is incomplete.');
+    if (parsed.project_id && parsed.project_id !== PROJECT) throw new Error('Firebase service account project mismatch.');
+    this.account = parsed;
+    return parsed;
   }
   private base() { return 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(PROJECT) + '/databases/' + encodeURIComponent(DATABASE) + '/documents'; }
   private name(c: string, id: string) {
@@ -421,13 +424,13 @@ export function registerFinancialRoutes(app: Express) {
     const id = clean(req.params.assetId, 64);
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id) || !db.configured()) { res.status(400).json({ error: 'Invalid asset or database unavailable.' }); return; }
     const types = ['ownership', 'operator_agreement', 'insurance', 'valuation', 'financial_model', 'legal_review'];
-    const evidence = Array.isArray(req.body?.evidence) ? req.body.evidence.map(obj) : [];
+    const evidence: Obj[] = Array.isArray(req.body?.evidence) ? (req.body.evidence as unknown[]).map((entry: unknown) => obj(entry)) : [];
     if (evidence.length !== types.length) { res.status(400).json({ error: 'Six evidence documents are required.' }); return; }
     try {
       if (!(await db.get('assets', id))) { res.status(404).json({ error: 'Asset not found.' }); return; }
       const checked: Obj[] = [];
       for (const type of types) {
-        const item = evidence.find((x) => x.type === type); const path = clean(item?.storagePath, 400);
+        const item = evidence.find((entry: Obj) => entry.type === type); const path = clean(item?.storagePath, 400);
         const hash = clean(item?.sha256, 64).toLowerCase();
         if (!path.startsWith('private-diligence/' + id + '/') || !/^[a-f0-9]{64}$/.test(hash)) {
           res.status(400).json({ error: 'Evidence must be private, asset-specific and include SHA-256.' }); return;
