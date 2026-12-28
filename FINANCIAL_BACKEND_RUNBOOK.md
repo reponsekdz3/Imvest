@@ -2,7 +2,7 @@
 
 ## Current deployment state
 
-All money movement remains fail-closed by default. Real deposits require every launch gate and a per-user compliance profile. Payouts and investment execution are deliberately unavailable. This code is a backend foundation, not a legal, custody or security certification.
+All money movement remains fail-closed by default. Real deposits are unconditionally blocked in this release because payout execution, investment allocation/settlement and refund/dispute reversal posting are not implemented. Configuring secrets or setting launch switches cannot bypass those code-level blockers. The Stripe adapter is present for controlled integration testing only. Payouts and investment execution are deliberately unavailable. This code is a backend foundation, not a legal, custody or security certification.
 
 ## Required server-only configuration
 

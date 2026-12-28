@@ -217,6 +217,9 @@ function launchBlockers() {
   if (process.env.IMVEST_FINANCIAL_LAUNCH_APPROVED !== 'true') out.push('Financial launch approval switch is disabled.');
   if (!process.env.IMVEST_RECONCILIATION_CONTROL_REFERENCE) out.push('Provider-to-ledger reconciliation control is not recorded.');
   if (!process.env.IMVEST_REFUND_DISPUTE_CONTROL_REFERENCE) out.push('Refund and dispute handling control is not recorded.');
+  out.push('Payout execution is not implemented; deposits remain locked to prevent stranded investor funds.');
+  out.push('Investment allocation and settlement are not implemented; wallet funding cannot be treated as an investable balance.');
+  out.push('Refund, dispute and chargeback reversal posting is not implemented.');
   if (process.env.IMVEST_ENABLE_REAL_DEPOSITS !== 'true') out.push('Real deposits are disabled by the operator.');
   return out;
 }
@@ -510,6 +513,18 @@ export function registerFinancialRoutes(app: Express) {
   app.post('/api/payments/payout', async (req, res) => {
     if (!(await auth(req))) { res.status(401).json({ error: 'Verified sign-in required.' }); return; }
     res.status(503).json({ error: 'Payouts are locked until a supported provider, verified beneficiary, atomic reservation, dual approval and reconciliation are implemented.', code: 'PAYOUTS_NOT_READY' });
+  });
+  app.get('/api/admin/assets/:assetId/verification-case', async (req, res) => {
+    const c = await auth(req, true);
+    if (!c) { res.status(403).json({ error: 'Administrator authentication required.' }); return; }
+    const id = clean(req.params.assetId, 64);
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) { res.status(400).json({ error: 'Invalid asset ID.' }); return; }
+    try {
+      const record = await db.get('assetVerificationCases', id);
+      if (!record) { res.status(404).json({ error: 'Due-diligence case not found.' }); return; }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(record.data);
+    } catch { res.status(503).json({ error: 'Due-diligence case is unavailable.' }); }
   });
   app.post('/api/admin/assets/:assetId/verification-case', async (req, res) => {
     const c = await auth(req, true);
