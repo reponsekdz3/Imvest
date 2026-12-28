@@ -524,7 +524,6 @@ function AppShell() {
             nowMs={nowMs}
             onNavigate={handleNavigate}
             onSelectAsset={setSelectedAsset}
-            onClaimPosition={handleClaimPosition}
             onOpenDeposit={handleOpenDeposit}
           />
         ) : activeView === 'marketplace' ? (
