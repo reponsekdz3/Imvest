@@ -67,9 +67,9 @@ Asset publication now requires a server-owned due-diligence case with six privat
 
 
 
-**Imvest is not currently production-ready for real-money investment or payouts.** The app uses Firebase Authentication and Firestore for account/profile and saved-item workspace data, but does not yet have a server-authoritative financial ledger. The administrator AI review endpoint also requires a verified Firebase email, an administrator claim, and a recent authentication session. Financial Firestore writes from browser clients are denied by the current rules.
+**Imvest is not currently production-ready for real-money investment or payouts.** The app now has a server-authoritative Firestore ledger for confirmed USD deposits. Legacy balances remain hidden until the server stamps a ledger projection version; client financial writes remain denied. The administrator AI review endpoint also requires a verified Firebase email, an administrator claim, and a recent authentication session. Financial Firestore writes from browser clients are denied by the current rules.
 
-Deposit and payout endpoints return HTTP 503 until authenticated server-side payment intents, signed provider webhooks, immutable ledger posting, beneficiary verification, and reconciliation are implemented. A checkout redirect or browser success URL is not proof of payment. Adding a payment key alone must not enable money flows.
+Deposits return HTTP 503 while launch gates are closed. When activated after external approvals, authenticated payment intents and raw-body signed Stripe webhooks post double-entry journal entries and update the server-owned wallet projection atomically. Payouts remain disabled until a Rwanda-supported provider, verified beneficiary, reservation, dual approval and reconciliation are implemented. A checkout redirect is never proof of payment.
 
 The sample catalogue, sample price histories, estimated target rates, and prior demo balances are not verified offerings or investor performance. New accounts start with a zero balance and no sample positions. Read [PRODUCTION_FINANCIAL_SECURITY.md](./PRODUCTION_FINANCIAL_SECURITY.md) for the release blockers, required architecture, and staged delivery plan.
 

@@ -58,3 +58,13 @@ The changes in this branch do not claim that live payments, custody, investment 
 - Payouts and investment execution remain disabled pending provider integrations, beneficiary verification, reserve/settlement logic, reconciliation and separate release testing.
 
 Set the additional server secrets listed in .env.example. Launch switches and evidence-reference strings are operator-controlled gates, not proof that a regulator, custodian or auditor has approved the business.
+
+
+## Audit and incident operations
+
+- Server-written security audit events are append-only and available to administrators at GET /api/admin/security/events. Do not expose this endpoint to investor clients.
+- Deposit journal, ledger entries, idempotency marker, wallet projection and audit event are written in one Firestore commit. A stale account update time or duplicate create-only key aborts the commit.
+- Compliance provider events and asset-review actions write audit events in the same commit as their state changes.
+- Export Cloud Run/hosting structured logs and Firestore audit records to a separately controlled retention destination. Configure alerts for webhook failures, repeated 401/403/429 responses, ledger commit conflicts, provider reconciliation mismatches, and sudden changes in deposit volume.
+- Incident response: set IMVEST_ENABLE_REAL_DEPOSITS=false and IMVEST_FINANCIAL_LAUNCH_APPROVED=false; disable provider webhooks at the provider; preserve audit and provider event IDs; rotate provider and service-account credentials; reconcile every provider event against ledger transaction and account totals before restoring service.
+- Backups and point-in-time recovery must be enabled and restore-tested for the Firestore database. A backup is not a substitute for provider-side settlement reconciliation.

@@ -1,5 +1,5 @@
 import express, { type Express, type Request, type Response } from 'express';
-import { createHash, createHmac, createSign, createVerify, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createSign, createVerify, randomUUID, timingSafeEqual } from 'node:crypto';
 
 type Obj = Record<string, unknown>;
 type Doc = { data: Obj; updateTime: string };
@@ -110,6 +110,17 @@ class Firestore {
     if (!r.ok) throw new Error('Storage evidence metadata lookup failed.');
     return await r.json() as Obj;
   }
+  async recent(c: string, max = 100): Promise<Obj[]> {
+    const r = await fetch(this.base() + ':runQuery', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + await this.accessToken(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: c }], orderBy: [{ field: { fieldPath: 'createdAtMs' }, direction: 'DESCENDING' }], limit: max } }),
+      cache: 'no-store', signal: AbortSignal.timeout(10000),
+    });
+    if (!r.ok) throw new Error('Firestore audit query failed.');
+    const rows = await r.json() as Obj[];
+    return rows.map((row) => obj(row.document)).filter((doc) => Boolean(doc.name))
+      .map((doc) => decodeFields(obj(doc.fields)));
+  }
   createWrite(c: string, id: string, data: Obj): Obj {
     return { update: { name: this.name(c, id), fields: encodeFields(data) }, currentDocument: { exists: false } };
   }
@@ -127,6 +138,11 @@ class Firestore {
   async update(c: string, id: string, data: Obj, updateTime: string) { await this.commit([this.updateWrite(c, id, data, updateTime)]); }
 }
 const db = new Firestore();
+function auditWrite(action: string, actorUid: string, resourceType: string, resourceId: string, metadata: Obj = {}): Obj {
+  return db.createWrite('securityAuditEvents', sha(randomUUID()), {
+    action, actorUid, resourceType, resourceId, outcome: 'success', metadata, createdAtMs: Date.now(),
+  });
+}
 
 let certCache: { certs: Record<string, string>; expires: number } | null = null;
 async function firebaseCerts() {
@@ -203,8 +219,9 @@ async function complianceFailure(uid: string): Promise<string | null> {
   const country = clean(p.countryCode, 2).toUpperCase();
   const allowed = (process.env.IMVEST_ALLOWED_INVESTOR_COUNTRIES || 'RW').split(',').map((x) => x.trim().toUpperCase());
   if (!country || !allowed.includes(country) || p.jurisdictionStatus !== 'eligible') return 'Verified jurisdiction is not eligible.';
-  if (!p.providerReference || !p.screeningReference || !Number(p.verifiedAtMs)
-    || Number(p.verifiedAtMs) < Date.now() - 365 * 86400000) return 'Provider verification is missing or expired.';
+  if (p.provider !== process.env.IMVEST_KYC_PROVIDER || !p.providerReference || !p.screeningReference
+    || !Number(p.verifiedAtMs) || Number(p.verifiedAtMs) < Date.now() - 365 * 86400000
+    || Number(p.verifiedAtMs) > Date.now() + 300000) return 'Provider verification is missing, expired or from an unconfigured provider.';
   return null;
 }
 async function postDepositJournal(uid: string, intentId: string, sessionId: string, amount: number) {
@@ -246,6 +263,7 @@ async function postDepositJournal(uid: string, intentId: string, sessionId: stri
     side: line.side, amountMinor: amount, currency: 'USD', createdAtMs: now,
   })));
   writes.push(db.createWrite('financialIdempotency', txId, { transactionId: txId, source: 'stripe_checkout_deposit', createdAtMs: now }));
+  writes.push(auditWrite('financial.deposit.posted', uid, 'payment_intent', intentId, { transactionId: txId, amountMinor: amount, currency: 'USD' }));
   const balance = Number(wallet.data.availableBalanceCents || 0) + amount;
   const deposited = Number(wallet.data.totalDepositedCents || 0) + amount;
   if (!Number.isSafeInteger(balance) || !Number.isSafeInteger(deposited)) throw new Error('Wallet projection overflow.');
@@ -324,14 +342,20 @@ export function registerRawFinancialWebhooks(app: Express) {
       if (await db.get('complianceProviderEvents', eventDocId)) { res.status(200).json({ received: true, duplicate: true }); return; }
       const allowed = (process.env.IMVEST_ALLOWED_INVESTOR_COUNTRIES || 'RW').split(',').map((x) => x.trim().toUpperCase());
       const now = Date.now();
+      const verifiedAtMs = kyc === 'verified' ? Number(e.verifiedAtMs || now) : null;
+      const expiresAtMs = Number(e.expiresAtMs || now + 365 * 86400000);
+      if ((kyc === 'verified' && (!Number.isSafeInteger(verifiedAtMs) || Number(verifiedAtMs) > now + 300000 || Number(verifiedAtMs) < now - 365 * 86400000))
+        || !Number.isSafeInteger(expiresAtMs) || expiresAtMs <= now || expiresAtMs > now + 2 * 365 * 86400000) {
+        res.status(400).json({ error: 'Provider verification timestamps are invalid or expired.' }); return;
+      }
       const profile = { uid, provider: clean(process.env.IMVEST_KYC_PROVIDER, 80), providerReference: providerRef,
         screeningReference: screeningRef, kycStatus: kyc, amlStatus: aml, countryCode: country,
         jurisdictionStatus: allowed.includes(country) ? 'eligible' : 'restricted',
-        verifiedAtMs: kyc === 'verified' ? Number(e.verifiedAtMs || now) : null,
-        expiresAtMs: Number(e.expiresAtMs || now + 365 * 86400000), updatedAtMs: now, lastProviderEventId: eventId };
+        verifiedAtMs, expiresAtMs, updatedAtMs: now, lastProviderEventId: eventId };
       const old = await db.get('complianceProfiles', uid);
       const writes = [db.createWrite('complianceProviderEvents', eventDocId, { eventId, uid, receivedAtMs: now })];
       writes.push(old ? db.updateWrite('complianceProfiles', uid, profile, old.updateTime) : db.createWrite('complianceProfiles', uid, profile));
+      writes.push(auditWrite('compliance.profile.updated', 'provider:' + clean(process.env.IMVEST_KYC_PROVIDER, 80), 'investor', uid, { kycStatus: kyc, amlStatus: aml, jurisdictionStatus: profile.jurisdictionStatus }));
       await db.commit(writes); res.status(200).json({ received: true });
     } catch (e) {
       console.error(JSON.stringify({ level: 'error', event: 'compliance_webhook_failed', reason: e instanceof Error ? e.message : 'unknown' }));
@@ -349,6 +373,14 @@ export function registerFinancialRoutes(app: Express) {
       remaining: ['Payout provider, beneficiary verification, fund reservation and reconciliation are not integrated.',
         'Investment execution, inventory reservation, contract lifecycle and settlement require a separate release.',
         'Production blockchain deployment and independent contract audit remain external requirements.'] });
+  });
+  app.get('/api/admin/security/events', async (req, res) => {
+    if (!(await auth(req, true))) { res.status(403).json({ error: 'Administrator authentication required.' }); return; }
+    try {
+      const events = await db.recent('securityAuditEvents', 100);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ events });
+    } catch { res.status(503).json({ error: 'Security audit stream is unavailable.' }); }
   });
   app.get('/api/compliance/status', async (req, res) => {
     const c = await auth(req);
@@ -453,7 +485,8 @@ export function registerFinancialRoutes(app: Express) {
       if (old && !['rejected', 'withdrawn'].includes(String(old.data.status))) { res.status(409).json({ error: 'An active case already exists.' }); return; }
       const now = Date.now(); const record = { assetId: id, status: 'submitted', revision: Number(old?.data.revision || 0) + 1,
         submittedBy: c.sub, evidence: checked, approvals: [], approvalCount: 0, submittedAtMs: now, updatedAtMs: now };
-      if (old) await db.update('assetVerificationCases', id, record, old.updateTime); else await db.create('assetVerificationCases', id, record);
+      const caseWrite = old ? db.updateWrite('assetVerificationCases', id, record, old.updateTime) : db.createWrite('assetVerificationCases', id, record);
+      await db.commit([caseWrite, auditWrite('asset.diligence.submitted', c.sub, 'asset', id, { evidenceCount: checked.length, revision: record.revision })]);
       res.status(201).json({ assetId: id, status: 'submitted', evidenceCount: checked.length, requiresIndependentApprovals: 2 });
     } catch (e) {
       console.error(JSON.stringify({ level: 'error', event: 'asset_diligence_submit_failed', assetId: id, reason: e instanceof Error ? e.message : 'unknown' }));
@@ -475,7 +508,10 @@ export function registerFinancialRoutes(app: Express) {
       const now = Date.now(); const nextApprovals = approvals.concat([{ uid: c.sub, decision, checklist: decision === 'approve' ? required.reduce((o, k) => ({ ...o, [k]: true }), {} as Obj) : {}, notes: clean(req.body?.notes, 1200), reviewedAtMs: now }]);
       const count = nextApprovals.filter((x) => x.decision === 'approve').length;
       const status = decision === 'reject' ? 'rejected' : count >= 2 ? 'approved' : 'reviewing';
-      await db.update('assetVerificationCases', id, { ...old.data, approvals: nextApprovals, approvalCount: count, status, updatedAtMs: now }, old.updateTime);
+      await db.commit([
+        db.updateWrite('assetVerificationCases', id, { ...old.data, approvals: nextApprovals, approvalCount: count, status, updatedAtMs: now }, old.updateTime),
+        auditWrite('asset.diligence.reviewed', c.sub, 'asset', id, { decision, status, approvalCount: count }),
+      ]);
       res.json({ assetId: id, status, approvalCount: count, requiresIndependentApprovals: 2 });
     } catch (e) {
       console.error(JSON.stringify({ level: 'error', event: 'asset_diligence_review_failed', assetId: id, reason: e instanceof Error ? e.message : 'unknown' }));
