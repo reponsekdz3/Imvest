@@ -38,6 +38,19 @@
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
 @layer components {
+  .admin-input {
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid #E8DCD4;
+    border-radius: .65rem;
+    background: #fff;
+    padding: .65rem .75rem;
+    color: #28170F;
+    font-size: .8rem;
+    outline: none;
+  }
+  .admin-input:focus { border-color: #A64B2A; box-shadow: 0 0 0 3px rgba(143,47,18,.08); }
+  .admin-input:disabled { cursor: not-allowed; opacity: .7; }
   .imvest-shell {
     background:
       radial-gradient(ellipse at 92% 0%, rgba(194, 65, 12, .055), transparent 28rem),
