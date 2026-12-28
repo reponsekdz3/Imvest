@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Bell, UserCircle2 } from 'lucide-react';
+import { ArrowDownToLine, UserCircle2 } from 'lucide-react';
 import type { AppView, CurrencyCode } from '../types';
 import { formatCurrency } from '../utils/investmentMath';
 
