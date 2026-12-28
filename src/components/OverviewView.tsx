@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Globe2, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowRight, Globe2, TrendingDown, TrendingUp } from 'lucide-react';
 import {
   Area,
   AreaChart,
@@ -68,8 +68,6 @@ export function OverviewView({
   onSelectAsset,
   onOpenDeposit,
 }: OverviewViewProps) {
-  void activePositions;
-  void maturedPositions;
   const upcomingMaturities = activePositions
     .map((pos) => ({ pos, progress: getPositionProgress(pos, nowMs) }))
     .filter((item) => !item.progress.isMatured)
