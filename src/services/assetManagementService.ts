@@ -95,7 +95,7 @@ export async function saveManagedAsset(
     createdBy: asset.createdBy || currentUser.uid,
     updatedAtMs: Date.now(),
     updatedAt: serverTimestamp(),
-    createdAt: serverTimestamp(),
+    ...(asset.createdAtMs ? {} : { createdAt: serverTimestamp() }),
   }, { merge: true });
   if (previousStoragePath && previousStoragePath !== asset.imageStoragePath) {
     await deleteObject(ref(storage, previousStoragePath)).catch(() => undefined);
