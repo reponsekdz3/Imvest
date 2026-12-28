@@ -151,7 +151,7 @@ export interface ManagementSettings {
 }
 
 export interface PaymentGatewayStatus {
-  mode: 'live' | 'sandbox';
+  mode: 'disabled' | 'live' | 'sandbox';
   provider: string;
   supportsHostedCheckout: boolean;
   supportedCurrencies: CurrencyCode[];
