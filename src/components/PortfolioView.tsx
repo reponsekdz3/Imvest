@@ -181,7 +181,7 @@ export function PortfolioView({
             No positions in this view
           </h2>
           <p className="text-sm text-[#52525B] mb-5">
-            This account has no verified investments yet. Indicative catalogue cards cannot be purchased and demo balances are not real funds.
+            This account has no verified investments yet. Catalogue previews cannot be purchased, and no demo balance or simulated profit is shown.
           </p>
           <button
             type="button"
@@ -212,9 +212,7 @@ export function PortfolioView({
                     <p className="text-xs text-[#52525B] mb-1">
                       {CATEGORY_LABELS[pos.category]} · {pos.units} unit
                       {pos.units === 1 ? '' : 's'} ·{' '}
-                      {pos.cycleMode === 'express_demo'
-                        ? 'Legacy demo term'
-                        : `${pos.termDays}-day standard cycle`}
+                      `${pos.termDays}-day contract term`
                     </p>
                     <h2 className="text-lg font-semibold text-[#111317]">
                       {pos.assetTitle}
