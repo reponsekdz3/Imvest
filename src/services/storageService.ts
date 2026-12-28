@@ -27,7 +27,7 @@ import {
 } from '../types';
 import { createDefaultBankAccounts, createSeedState } from '../utils/investmentMath';
 
-const LOCAL_STORAGE_KEY = 'meridian_assets_state_v1';
+const LOCAL_STORAGE_KEY = 'imvest_portfolio_v2';
 
 function clip(value: string, maxLen: number): string {
   const trimmed = value.trim();
@@ -181,10 +181,27 @@ export async function loadOrCreateCloudState(
   const wallet: UserWallet = {
     uid,
     displayName: String(walletData.displayName ?? displayName),
-    availableBalanceCents: Number(walletData.availableBalanceCents ?? 0),
-    totalDepositedCents: Number(walletData.totalDepositedCents ?? 0),
+    // Older app versions wrote a fictional sample portfolio to Firestore.
+    // Neutralize that exact seed fingerprint; never treat it as customer money.
+    availableBalanceCents:
+      Number(walletData.availableBalanceCents) === 1_592_040 &&
+      Number(walletData.totalDepositedCents) === 3_000_000 &&
+      Number(walletData.totalProfitSettledCents) === 87_040
+        ? 0
+        : Number(walletData.availableBalanceCents ?? 0),
+    totalDepositedCents:
+      Number(walletData.availableBalanceCents) === 1_592_040 &&
+      Number(walletData.totalDepositedCents) === 3_000_000 &&
+      Number(walletData.totalProfitSettledCents) === 87_040
+        ? 0
+        : Number(walletData.totalDepositedCents ?? 0),
     totalWithdrawnCents: Number(walletData.totalWithdrawnCents ?? 0),
-    totalProfitSettledCents: Number(walletData.totalProfitSettledCents ?? 0),
+    totalProfitSettledCents:
+      Number(walletData.availableBalanceCents) === 1_592_040 &&
+      Number(walletData.totalDepositedCents) === 3_000_000 &&
+      Number(walletData.totalProfitSettledCents) === 87_040
+        ? 0
+        : Number(walletData.totalProfitSettledCents ?? 0),
     createdAtMs: Date.now(),
     updatedAtMs: Date.now(),
   };
@@ -200,6 +217,7 @@ export async function loadOrCreateCloudState(
       )
     );
     investments = invSnap.docs
+      .filter((d) => !d.id.startsWith('inv-seed-'))
       .map((d) => {
         const data = d.data();
         return {
@@ -239,7 +257,7 @@ export async function loadOrCreateCloudState(
         limit(100)
       )
     );
-    transactions = txSnap.docs.map((d) => {
+    transactions = txSnap.docs.filter((d) => !d.id.startsWith('tx-seed-')).map((d) => {
       const data = d.data();
       return {
         id: String(data.id),
