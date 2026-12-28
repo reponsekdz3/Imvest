@@ -46,7 +46,7 @@ export function HeaderBar({
             aria-hidden="true"
             className="w-2.5 h-2.5 rounded-[2px] bg-[#C2410C] shrink-0"
           />
-          Meridian Assets
+          Imvest
         </button>
 
         <nav
