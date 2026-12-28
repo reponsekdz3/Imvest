@@ -458,7 +458,7 @@ function AppShell() {
     const fresh = resetLocalState();
     setState(fresh);
     setAccountOpen(false);
-    showToast('Sample portfolio reset to starting balances.');
+    showToast('Local workspace reset. Available balance is zero until a verified deposit is settled.');
   };
 
   return (
